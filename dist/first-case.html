@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111b1b">
+<meta name="description" content="커튼이 오른 순간, 둥지가 비었다. 숨은 단서를 따라 무대 뒤를 누비는 여백 탐정단의 첫 추리 어드벤처.">
+<title>사라진 용의 알 · 여백 탐정단</title>
+<link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+<link rel="preload" href="./assets/title.webp" as="image" fetchpriority="high">
+<link rel="preload" href="./assets/title-font.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="./game.css">
+<link rel="stylesheet" href="./arcade.css">
+</head>
+<body>
+<svg aria-hidden="true" class="icon-sheet" xmlns="http://www.w3.org/2000/svg">
+<symbol id="lens" viewBox="0 0 32 32"><circle cx="13" cy="13" r="8.5"/><path d="m20 20 8 8m-6-9 6 6M13 7.8l1.3 3.7L18 13l-3.7 1.4L13 18l-1.5-3.6L8 13l3.5-1.5z"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="m7.5 4 12 8-12 8z"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 5.6C9.6 4 6.3 4 2.5 4.8v14.5c3.7-.9 7.2-.6 9.5 1 2.3-1.6 5.8-1.9 9.5-1V4.8c-3.8-.8-7.1-.8-9.5.8Zm0 .3v14M5.5 8.5l3.6.4m6 .1 3.5-.5"/></symbol>
+<symbol id="volume" viewBox="0 0 24 24"><path d="m3 9 4 0 5-4v14l-5-4H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="m3 9 4 0 5-4v14l-5-4H3zm14 0 5 6m0-6-5 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><path d="M8.4 8a3.8 3.8 0 1 1 6.4 2.9c-1.9 1.4-2.7 2.1-2.7 4M12 18.1v.2"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="m10.5 5-7 7 7 7M4 12h16"/></symbol>
+<symbol id="ticket" viewBox="0 0 24 24"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zm12 0v2m0 3v2m0 3v2"/></symbol>
+<symbol id="leaf" viewBox="0 0 24 24"><path d="M20 3C8 3 3 7 5 15c5 4 14-1 15-12ZM4 20l11-12"/></symbol>
+</svg>
+<main id="game" class="game" data-mode="home" data-scene="title">
+  <div class="scenery" aria-hidden="true"></div><div class="shade" aria-hidden="true"></div>
+  <div class="dust" aria-hidden="true"></div>
+  <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <header class="hud">
+    <div class="brand"><span class="brand-emblem"><svg><use href="#lens"/></svg></span><span>여백 탐정단<small>MARGIN DETECTIVES</small></span></div>
+    <div class="utilities">
+      <button type="button" class="icon-btn" id="sound" aria-label="소리 끄기" title="소리 끄기"><svg><use href="#volume"/></svg></button>
+      <button type="button" class="icon-btn" id="fullscreen" aria-label="전체 화면" title="전체 화면"><svg><use href="#expand"/></svg></button>
+      <button type="button" class="icon-btn" id="help-open" aria-label="조작법" title="조작법"><svg><use href="#help"/></svg></button>
+    </div>
+  </header>
+  <section class="title-screen" id="title-screen" aria-labelledby="case-name">
+    <div class="case-label"><span class="lozenge"></span>사건 파일<span class="vertical"></span>제 01 호</div>
+    <h1 id="case-name">사라진<br><span>용의 알</span></h1>
+    <div class="english-name" lang="en"><i></i>THE MISSING DRAGON EGG</div>
+    <p class="tagline">커튼이 오른 순간, 둥지가 비었다.<br>무대 뒤에 남은 흔적을 쫓아라.</p>
+    <div class="home-actions">
+      <button type="button" class="gold-btn" id="begin"><svg><use href="#play"/></svg><span>수사 시작</span><b aria-hidden="true">›</b></button>
+      <button type="button" class="quiet-btn" id="records"><svg><use href="#book"/></svg>사건 기록</button>
+    </div>
+  </section>
+  <div class="home-foot" id="home-foot"><span><i aria-hidden="true"></i> 추리 어드벤처</span><span class="foot-chapter">제1막 <b>·</b> 빈 둥지의 비밀</span></div>
+  <div id="play-hud" class="play-hud" hidden>
+    <button id="leave" class="text-btn" type="button"><svg><use href="#back"/></svg>타이틀</button>
+    <div class="run-progress" aria-label="사건 진행"><span id="phase">조사</span><span class="pips" id="pips"></span></div>
+    <span id="run-score" class="run-score" aria-label="수사 점수">0점</span>
+    <button id="notes" class="text-btn" type="button"><svg><use href="#book"/></svg>수첩 <span id="clue-count">0</span></button>
+  </div>
+  <section class="play-panel" id="play-panel" aria-label="사건 장면" hidden></section>
+  <section class="result" id="result" hidden></section>
+  <div id="arcade-layer" class="arcade-layer" hidden></div>
+</main>
+<dialog class="folio" id="folio" aria-labelledby="folio-title">
+  <div class="folio-head"><span class="folio-ornament" aria-hidden="true">✦</span><button type="button" class="icon-btn" id="folio-close" aria-label="닫기"><svg><use href="#x"/></svg></button></div>
+  <h2 id="folio-title"></h2><div id="folio-content"></div>
+</dialog>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
