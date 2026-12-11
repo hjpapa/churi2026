@@ -341,7 +341,7 @@
 .river-board[data-step="theories"] .river-slot { min-height: 0; }
 .river-board[data-step="theories"] .river-theories { max-width: 910px; }
 /* Scene novel. Only the text side carries ink, so the opposite half stays open to the illustration. */
-.river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"]) {
+.river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) {
   width: min(100%, 700px);
   margin: clamp(15px, 7vh, 84px) auto 16px 0;
   padding: clamp(22px, 3.3vw, 43px);
@@ -352,7 +352,7 @@
     linear-gradient(125deg, #152d2df5, #172629f5 65%, #1b2927f3);
   box-shadow: 0 12px 40px #07141685, inset 0 0 0 5px #d6bf9010;
 }
-.river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"]) .river-heading {
+.river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) .river-heading {
   max-width: 25ch;
   font-size: clamp(1.8rem, 3.4vw, 2.8rem);
   line-height: 1.25;
@@ -396,7 +396,7 @@
   .river-board .river-prose { line-height: 1.79; }
   .river-board .river-lead { margin-bottom: .6rem; }
   .river-board .river-controls { margin-top: .8rem; }
-  .river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"]) { margin-top: clamp(18px, 10vh, 95px); padding: 19px; }
+  .river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) { margin-top: clamp(18px, 10vh, 95px); padding: 19px; }
 }
 @media (max-width: 390px) {
   .river-board[data-phase="puzzle"] { padding: 11px; }
@@ -413,7 +413,7 @@
   .river-board .river-source { min-height: 53px; }
   .river-board .river-reader { padding: 15px 20px; }
   .river-board .river-line { min-height: 40px; padding-block: 6px; }
-  .river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"]) { margin-top: 4px; padding: 20px 26px; }
+  .river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) { margin-top: 4px; padding: 20px 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .river-board *, .river-board *::before, .river-board *::after { animation: none !important; transition: none !important; }
@@ -477,4 +477,117 @@
 @media (max-width:700px) {
   .river-board[data-step="theories"] .river-desk { grid-template-columns: minmax(0,1fr); grid-template-areas: "pins" "theories"; }
   .river-board[data-step="theories"] .river-desk > .river-pins { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+/* Four picture cards form a hand above the open evidence folder. */
+.river-board[data-step="sources"] .river-desk {
+  grid-template-columns: minmax(0, 3fr) minmax(165px, .85fr);
+  grid-template-areas: "sources sources" "reader pins";
+}
+.river-board[data-step="sources"] .river-cardrack {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: clamp(8px, 1.2vw, 16px);
+}
+.river-board .river-source {
+  grid-template-rows: auto auto auto 1fr;
+  align-content: start;
+  padding: 7px 9px 9px 13px;
+}
+.river-card-thumb {
+  display: block;
+  width: 100%;
+  height: clamp(84px, 12vw, 134px);
+  object-fit: contain;
+  background: #ece0c5;
+  border: 1px solid #786e5455;
+  border-radius: 2px;
+  margin-bottom: 3px;
+}
+.river-board .river-source small { align-self: end; }
+.river-source::after { right: 3px; top: 3px; }
+.river-board[data-step="sources"] .river-source[aria-pressed="true"] {
+  transform: translateY(-2px);
+}
+.river-reader {
+  display: grid;
+  grid-template-columns: minmax(140px, .85fr) minmax(0, 1.45fr);
+  grid-template-areas: "art kicker" "art heading" "art lines" "art back";
+  column-gap: clamp(13px, 1.8vw, 25px);
+  align-content: start;
+}
+.river-reader .river-reader-kicker { grid-area: kicker; }
+.river-reader h3 { grid-area: heading; }
+.river-reader .river-lines { grid-area: lines; }
+.river-card-art {
+  grid-area: art;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  align-self: center;
+  background: #e9ddc0;
+  border: 1px solid #9b8e73;
+  box-shadow: 1px 3px 5px #654b2826;
+}
+.river-board .river-reader .river-card-back {
+  grid-area: back;
+  justify-self: start;
+  min-height: 38px;
+  margin-top: 6px;
+  border-color: #99896d;
+  background: #eee2c8;
+  box-shadow: none;
+  color: #4e4c3c;
+  font-size: .85rem;
+}
+.river-board[data-phase="interlude"] { border-left-color: #89aaa0; }
+.river-board[data-phase="epilogue"] { border-left-color: #d28b74; }
+.river-parting {
+  margin: 1.1rem 0;
+  padding-top: .85rem;
+  border-top: 1px solid #a9956b66;
+  color: #e4d3ae;
+  font: 600 clamp(1rem, 1.2vw, 1.11rem)/1.8 var(--rt-title);
+}
+.river-epilogue-last {
+  margin: 1.2rem 0;
+  padding: .3rem 0 .3rem 1rem;
+  border-left: 2px solid #c76d54;
+  font: 700 clamp(1.12rem, 1.75vw, 1.4rem)/1.72 var(--rt-title);
+  color: #f8d7aa;
+}
+.river-interlude-paths .river-theory { row-gap: 0; }
+.river-interlude-paths .river-theory-mark { grid-row: span 2; }
+@media (max-width: 850px) {
+  .river-reader {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "kicker" "heading" "art" "lines" "back";
+  }
+  .river-card-art { max-height: 188px; width: auto; max-width: 100%; justify-self: center; margin: 0 0 8px; }
+}
+@media (max-width: 700px) {
+  .river-board[data-step="sources"] .river-desk {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "sources" "reader" "pins";
+  }
+  .river-board[data-step="sources"] .river-cardrack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .river-card-thumb { height: clamp(72px, 22vw, 112px); }
+  .river-board .river-source { padding: 6px 7px 7px 11px; }
+  .river-card-art { max-height: 170px; }
+}
+@media (max-height: 620px) and (min-width: 701px) {
+  .river-card-thumb { height: 74px; }
+}
+
+.river-scene-plate { display: none; }
+@media (max-width: 700px) {
+  .river-scene-plate {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    margin: 1rem 0;
+    border: 1px solid #b1a17f;
+  }
 }

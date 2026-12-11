@@ -1,4 +1,4 @@
-import { startRiver, riverActive, riverCollection, riverReset } from './river-engine.js';
+import { startRiver, riverActive, riverCollection, riverReset, riverBooks, riverBook } from './river-engine.js';
 import { volumes, endings } from './river-story.js';
 import { sources, outsideHistory } from './river-sources.js';
 import { createPressSound } from './press-audio.js';
@@ -8,7 +8,11 @@ const game = el('press-game');
 const panel = el('river-panel');
 const library = el('library');
 const audio = createPressSound();
-const backgrounds = {title:'title-river',print:'print',school:'school',archive:'archive-historical',dawn:'dawn'};
+const backgrounds = {
+  title: 'title-river', print: 'print', school: 'school', archive: 'archive-historical', dawn: 'dawn', today: 'today',
+  'interlude-1919': 'interlude-1919', 'interlude-1929': 'interlude-1929',
+  'interlude-1942': 'interlude-1942', 'interlude-1945': 'interlude-1945'
+};
 const dates = {march:'1919년 3월 1일',gwangju:'1929년 11월 3일',language:'1942년 10월',liberation:'1945년 8월 15일'};
 const soundNames = {tap:'tap',clue:'paper',miss:'invalid',win:'match',pulse:'press',paper:'paper',match:'match',press:'press',invalid:'invalid'};
 const editionsKey = 'yeobaek-people-endings-v1';
@@ -59,7 +63,8 @@ function home() {
   el('begin').querySelector('span').textContent=riverActive()?'읽던 장 이어가기':'첫 장 펼치기';
 }
 function status(info) {
-  el('chapter-hud').textContent=volumes[info.chapter-1].year+'년';
+  const year=info.year || volumes[info.chapter-1].year;
+  el('chapter-hud').textContent=(info.phase==='epilogue'?'오늘 · ':'')+year+'년';
   el('found-hud').textContent='연결 '+info.found+'/'+info.total;
   el('ink-hud').hidden=info.mode!=='challenge';
   el('ink-hud').textContent='잉크 '+info.ink;
@@ -69,12 +74,12 @@ function finish(result) {
     savedEndings.push(result.endingId);
     try {localStorage.setItem(editionsKey,JSON.stringify(savedEndings))} catch {}
   }
-  mode('result');scene('dawn');
+  mode('result');scene('today');
   const area=el('colophon');
   const title=tag('h2','《여백의 사람들》 완간');title.id='colophon-title';title.tabIndex=-1;
   const actions=tag('div',undefined,'ending-actions');
-  actions.append(button('내 기록첩','primary',()=>openArchive('notes')),button('표지로','ghost',home));
-  area.replaceChildren(tag('span','모란인쇄소 · 판권지','c-kicker'),title,p('마지막 쪽에 「'+result.endingTitle+'」를 실었다. 1919년부터 1945년까지 엮은 여덟 기록은 보관함에서 다시 읽을 수 있다.'),actions);
+  actions.append(button('내가 엮은 소설 읽기','primary',()=>openBook(result.bookId)),button('내 책장','ghost',()=>openArchive('books')),button('표지로','ghost',home));
+  area.replaceChildren(tag('span','모란인쇄소 · 판권지','c-kicker'),title,p('「'+result.endingTitle+'」를 담은 한 권이 나왔다. 열두 살 은서가 그린 신발에서 오늘의 윤슬에게까지, 이번 판에서 만난 사람들의 이야기가 이어진다.'),actions);
   title.focus({preventScroll:true});
 }
 function start() {
@@ -82,12 +87,109 @@ function start() {
   audio.sfx('press');mode('play');
   cleanup=startRiver({panel,setScene:scene,sfx:key=>audio.sfx(soundNames[key]||'tap'),status,finish,exit:home});
 }
-function showDialog(title) {
+function showDialog(title, reading=false) {
   if(!library.open) previousFocus=document.activeElement;
+  library.classList.toggle('is-reading',reading);
   el('library-title').textContent=title;
   el('library-body').replaceChildren();
   if(!library.open) library.showModal();
   return el('library-body');
+}
+
+// Remember each edition independently, including when persistent storage is unavailable.
+const sessionBookmarks=new Map();
+function bookmarkedPage(id) {
+  if(sessionBookmarks.has(id)) return sessionBookmarks.get(id);
+  try {
+    const stored=Number(localStorage.getItem('yeobaek-bookmark-v1:'+id));
+    if(Number.isSafeInteger(stored)&&stored>0) return stored;
+  } catch {}
+  return 1;
+}
+function rememberPage(id, page) {
+  try {
+    localStorage.setItem('yeobaek-bookmark-v1:'+id,String(page));
+    sessionBookmarks.delete(id);
+  } catch {sessionBookmarks.set(id,page)}
+}
+function shelfContent() {
+  const editions=riverBooks();
+  if(!editions.length) return [p('아직 책장이 비어 있다. 이야기를 끝까지 엮으면 내가 고른 기록과 결말이 한 권의 소설로 남는다.')];
+  const shelf=tag('ol',undefined,'edition-shelf');
+  editions.forEach((edition,index)=>{
+    const number=editions.length-index;
+    const mark=bookmarkedPage(edition.id);
+    const item=tag('li');
+    const open=button('', 'edition-open',()=>openBook(edition.id));
+    const cover=tag('span',undefined,'edition-cover');
+    cover.setAttribute('aria-hidden','true');
+    cover.dataset.ending=edition.endingId;
+    const copy=tag('span',undefined,'edition-info');
+    const metadata='제'+number+'판 · '+edition.title+(edition.legacy?' · 이전 기록 복원본':'');
+    copy.append(tag('small',metadata),tag('strong',edition.endingTitle),tag('span',mark>1?mark+'쪽부터 이어 읽기':'첫 쪽 펼치기'));
+    open.append(cover,copy);item.append(open);shelf.append(item);
+  });
+  return [shelf];
+}
+
+function openBook(id) {
+  const book=riverBook(id);
+  if(!book?.pages.length) {openArchive('books');return}
+  const body=showDialog(book.title,true);
+  const reader=tag('div',undefined,'edition-reader');
+  const tools=tag('div',undefined,'book-tools');
+  const back=button('내 책장','book-back',()=>openArchive('books'));
+  const contents=tag('label',undefined,'book-contents');
+  const jump=tag('select');
+  contents.append(tag('span','목차'),jump);
+  book.pages.forEach((page,index)=>{
+    const option=tag('option',(index+1)+'쪽 · '+page.year+'년 · '+page.title);
+    option.value=String(index);jump.append(option);
+  });
+  tools.append(back,contents);
+
+  const spread=tag('article',undefined,'book-spread');
+  spread.setAttribute('aria-labelledby','book-page-title');
+  const figure=tag('figure',undefined,'book-illustration');
+  const illustration=tag('img');figure.append(illustration);
+  const sheet=tag('div',undefined,'book-sheet');
+  const section=tag('p',undefined,'book-section');
+  const title=tag('h3');title.id='book-page-title';title.tabIndex=-1;
+  title.setAttribute('aria-describedby','book-page-count');
+  const prose=tag('div',undefined,'book-prose');
+  sheet.append(section,title,prose);spread.append(figure,sheet);
+
+  const turns=tag('nav',undefined,'book-turns');
+  turns.setAttribute('aria-label','소설 쪽 넘기기');
+  const previous=button('이전 쪽','book-turn',()=>turn(index-1));
+  const counter=tag('span',undefined,'book-counter');counter.id='book-page-count';
+  const next=button('다음 쪽','book-turn',()=>turn(index+1));
+  turns.append(previous,counter,next);
+  reader.append(tools,spread,turns);body.append(reader);
+  let index=Math.min(book.pages.length,bookmarkedPage(book.id))-1;
+  function render() {
+    const page=book.pages[index];
+    illustration.src=page.image;illustration.alt=page.alt||'';
+    figure.classList.toggle('is-card',page.image.includes('/cards/'));
+    section.textContent=page.year+'년 · '+page.label;
+    title.textContent=page.title;
+    prose.replaceChildren(...page.body.map(p));
+    jump.value=String(index);counter.textContent=(index+1)+' / '+book.pages.length+'쪽';
+    previous.disabled=index===0;next.disabled=index===book.pages.length-1;
+    spread.scrollTop=0;sheet.scrollTop=0;library.scrollTop=0;
+    title.focus({preventScroll:true});
+  }
+  function turn(target) {
+    if(!Number.isInteger(target)||target<0||target>=book.pages.length||target===index) return;
+    index=target;rememberPage(book.id,index+1);audio.sfx('paper');render();
+  }
+  jump.addEventListener('change',()=>turn(Number(jump.value)));
+  reader.addEventListener('keydown',event=>{
+    if(event.target===jump||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey) return;
+    const step=event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0;
+    if(step) {event.preventDefault();turn(index+step)}
+  });
+  render();
 }
 function record(title,parts) {
   const wrap=tag('article',undefined,'record-entry');wrap.append(tag('strong',title),...parts);return wrap;
@@ -145,10 +247,13 @@ function people() {
   return nodes;
 }
 function openArchive(section='notes',selected) {
+  const navigating=library.open;
   const body=showDialog('기록 보관함');
   const tabs=tag('div',undefined,'archive-tabs');tabs.setAttribute('aria-label','보관함 항목');
-  for(const [id,label] of [['notes','내 기록첩'],['history','역사 연표'],['people','인물첩']]){
+  let currentTab;
+  for(const [id,label] of [['notes','내 기록첩'],['books','내 책장'],['history','역사 연표'],['people','인물첩']]){
     const b=button(label,'',()=>openArchive(id));b.setAttribute('aria-pressed',String(section===id));tabs.append(b);
+    if(section===id) currentTab=b;
   }
   body.append(tabs);
   if(section==='history') {
@@ -164,7 +269,9 @@ function openArchive(section='notes',selected) {
         body.append(extra);
       }
     }
-  } else body.append(...(section==='people'?people():notesContent()));
+  } else if(section==='books') body.append(...shelfContent());
+  else body.append(...(section==='people'?people():notesContent()));
+  if(navigating) currentTab?.focus({preventScroll:true});
 }
 el('begin').onclick=start;
 el('home-btn').onclick=()=>{audio.sfx('paper');home();el('begin').focus()};

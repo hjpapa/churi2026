@@ -4,9 +4,16 @@ const phrases = {
   print:   [[2, 57], [5, 62], [9, 60], [12, 55], [18, 57], [21, 62]],
   school:  [[1, 65], [4, 67], [8, 69], [15, 67], [20, 62]],
   archive: [[2, 60], [8, 57], [16, 55], [20, 60]],
-  dawn:    [[1, 62], [4, 67], [7, 69], [13, 72], [18, 69], [22, 67]]
+  dawn:    [[1, 62], [4, 67], [7, 69], [13, 72], [18, 69], [22, 67]],
+  today:   [[1, 62], [5, 65], [8, 67], [14, 69], [21, 62]]
 };
-const secondsPerStep = { title: 0.54, print: 0.47, school: 0.52, archive: 0.63, dawn: 0.6 };
+const secondsPerStep = { title: 0.54, print: 0.47, school: 0.52, archive: 0.63, dawn: 0.6, today: 0.65 };
+const interludeMusic = {
+  'interlude-1919': 'print',
+  'interlude-1929': 'school',
+  'interlude-1942': 'archive',
+  'interlude-1945': 'dawn'
+};
 const preference = 'press-room-sound-v1';
 const hz = midi => 440 * 2 ** ((midi - 69) / 12);
 
@@ -185,8 +192,9 @@ export function createPressSound() {
   }
 
   function setScene(key) {
-    if (!Object.hasOwn(phrases, key) || scene === key) return;
-    scene = key;
+    const melody = interludeMusic[key] || key;
+    if (!Object.hasOwn(phrases, melody) || scene === melody) return;
+    scene = melody;
     beat = 0;
     if (context) nextNote = context.currentTime + 0.16;
   }

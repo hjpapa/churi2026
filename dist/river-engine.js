@@ -1,12 +1,17 @@
-import { volumes, endings, alternateFiles } from './river-story.js';
+import { volumes, endings, alternateFiles, modernEpilogues } from './river-story.js';
 import * as historySources from './river-sources.js';
+import { interludes } from './between-chapters.js';
+import { earlyAlt } from './card-alt-early.js';
+import { lateAlt } from './card-alt-late.js';
+import { pathEchoes } from './river-echoes.js';
 
 const SAVE = 'river-run-v2';
 const LAST = 'river-edition-v2';
+const BOOKS = 'river-books-v3';
 const COLLECTION = 'river-collection-v2';
 const EDITION = 'independence-1919-1945';
 const scenes = ['print', 'school', 'archive', 'dawn'];
-const phases = ['mode', 'opening', 'puzzle', 'stop', 'aftermath', 'closing', 'choice', 'ending'];
+const phases = ['mode', 'opening', 'puzzle', 'stop', 'aftermath', 'interlude', 'closing', 'choice', 'ending', 'epilogue'];
 const total = volumes.reduce((n, volume) => n + volume.puzzles.length, 0);
 const alternatePackets = new Map(volumes.flatMap(volume => volume.puzzles
   .filter(puzzle => Object.hasOwn(alternateFiles, puzzle.id))
@@ -47,7 +52,7 @@ function randomSeed() {
 function newRun() {
   return {
     edition: EDITION, seed: randomSeed(), phase: 'mode', mode: null, ink: 3, chapter: 0, puzzle: 0, step: 'sources',
-    card: null, pins: [], theory: null, tries: 0, lastFailed: '', hint: false, perspectives: [], files: [], powers: [], history: [], ending: null
+    card: null, pins: [], theory: null, tries: 0, lastFailed: '', hint: false, perspectives: [], files: [], powers: [], paths: [], page: -1, history: [], ending: null
   };
 }
 
@@ -73,10 +78,16 @@ function validate(run) {
   if (new Set(run.pins.map(pin => pin.card)).size !== run.pins.length) return false;
   const before = chapterCountBefore(run.chapter);
   const expected = ['opening', 'mode'].includes(run.phase) ? before : ['puzzle', 'stop'].includes(run.phase) ? before + run.puzzle :
-    run.phase === 'aftermath' ? before + run.puzzle + 1 : before + volume.puzzles.length;
+    ['aftermath', 'interlude'].includes(run.phase) ? before + run.puzzle + 1 : before + volume.puzzles.length;
   if (expected !== run.history.length) return false;
-  if (['choice', 'ending'].includes(run.phase) && run.history.length !== total) return false;
-  if (run.phase === 'ending' && !endings.some(ending => ending.id === run.ending)) return false;
+  if (['choice', 'ending', 'epilogue'].includes(run.phase) && run.history.length !== total) return false;
+  if (['ending', 'epilogue'].includes(run.phase) && !endings.some(ending => ending.id === run.ending)) return false;
+  if (!Array.isArray(run.paths) || run.paths.length > volumes.length || !Number.isInteger(run.page)) return false;
+  if (!run.paths.every((id, c) => id == null || interludes[c]?.paths.some(path => path.id === id))) return false;
+  if (run.phase === 'interlude') {
+    const path = interludes[run.chapter]?.paths.find(item => item.id === run.paths[run.chapter]);
+    if (run.puzzle !== 0 || run.page < -1 || (run.page >= 0 && !path?.pages[run.page])) return false;
+  }
   if (run.perspectives.length > volumes.length || run.powers.length > volumes.length) return false;
   for (let c = 0; c < run.chapter + Number(!['opening', 'mode'].includes(run.phase)); c++) {
     if (!Object.hasOwn(perspective, run.perspectives[c])) return false;
@@ -100,6 +111,10 @@ function loadRun() {
   if (run?.edition === EDITION && run.files === undefined && Array.isArray(run.perspectives)) {
     // Earlier editions had only one available packet, regardless of perspective.
     run.files = run.perspectives.map(() => 0);
+  }
+  if (run?.edition === EDITION && run.paths === undefined) {
+    run.paths = [];
+    run.page = -1;
   }
   return validate(run) ? run : null;
 }
@@ -171,11 +186,151 @@ export function riverNotes() {
     ? last.notes.filter(note => typeof note?.title === 'string' && typeof note?.text === 'string') : [];
 }
 
+const chapterArt = [
+  { image: './assets/print.webp', alt: '1919년 모란인쇄소의 작업 풍경' },
+  { image: './assets/school.webp', alt: '1929년 광주의 학교 풍경' },
+  { image: './assets/archive-historical.webp', alt: '1942년의 종이와 말을 모으는 방' },
+  { image: './assets/dawn.webp', alt: '1945년 8월의 아침 풍경' }
+];
+const todayArt = { image: './assets/today.webp', alt: '도서관 작업대 위에 펼친 책과 빨간 실로 기운 흰 운동화, 작은 녹음기' };
+
+function chapterOpening(c, paths) {
+  const opening = volumes[c].opening;
+  const echo = c > 0 && pathEchoes[paths[c - 1]];
+  return echo ? [...opening, echo] : opening;
+}
+
+function modernBody(page, paths) {
+  const echo = pathEchoes[paths[volumes.length - 1]];
+  return echo ? [page.body[0], echo, ...page.body.slice(1)] : page.body;
+}
+
+function legacyBook(endingId, notes = []) {
+  let index = 0;
+  const variants = volumes.flatMap(vol => vol.puzzles.map(base => {
+    const note = notes[index++]?.text || '';
+    return [0, 1].find(variant => {
+      if (variant && !alternatePackets.has(base.id)) return false;
+      const p = packet(base, variant);
+      return p.solution.proof.every(ref => note.includes(quote(p, ref).line));
+    }) ?? null;
+  }));
+  return { id: 'legacy-' + endingId, endingId, variants, paths: [], legacy: true, notes };
+}
+
+function bookShelf() {
+  const saved = stored(BOOKS);
+  const books = saved?.edition === EDITION && Array.isArray(saved.books)
+    ? saved.books.filter(item => item && typeof item.id === 'string' && Array.isArray(item.variants) &&
+      Array.isArray(item.paths) && endings.some(end => end.id === item.endingId)) : [];
+  const last = stored(LAST);
+  const oldEndingIds = stored('yeobaek-people-endings-v1');
+  const ids = Array.isArray(oldEndingIds) ? [...oldEndingIds] : [];
+  if (last?.edition === EDITION && last.result?.endingId) ids.unshift(last.result.endingId);
+  for (const id of ids) {
+    if (!endings.some(end => end.id === id) || books.some(book => book.endingId === id)) continue;
+    const notes = last?.result?.endingId === id && Array.isArray(last.notes) ? last.notes : [];
+    books.push(legacyBook(id, notes));
+  }
+  return books;
+}
+
+function keepBook(run) {
+  const paths = volumes.map((_, i) => run.paths[i] || null);
+  const variants = run.history.map(item => item.variant || 0);
+  const pathKey = paths.map((id, c) => interludes[c].paths.findIndex(branch => branch.id === id) + 1).join('');
+  const id = [run.seed.toString(36), run.ending, variants.join(''), pathKey].join('-');
+  const entry = { id, endingId: run.ending, paths, variants, legacy: paths.includes(null) };
+  write(BOOKS, { edition: EDITION, books: [entry, ...bookShelf().filter(book => book.id !== id)] });
+  return id;
+}
+
+function bookInfo(entry) {
+  const end = endings.find(item => item.id === entry.endingId);
+  return { id: entry.id, title: '여백의 사람들', endingId: end.id, endingTitle: end.title, legacy: Boolean(entry.legacy) };
+}
+
+export function riverBooks() {
+  return bookShelf().map(bookInfo);
+}
+
+export function riverBook(id) {
+  const shelf = bookShelf();
+  const entry = id ? shelf.find(item => item.id === id) : shelf[0];
+  if (!entry) return null;
+  const pages = [];
+  let index = 0;
+  function add(year, label, title, body, art) {
+    pages.push({ year, label, title, body: [...body], ...art });
+  }
+  volumes.forEach((vol, c) => {
+    const art = chapterArt[c];
+    const label = '제' + (c + 1) + '장 · ' + vol.person;
+    add(vol.year, label, vol.title, chapterOpening(c, entry.paths), art);
+    vol.puzzles.forEach((base, i) => {
+      const variant = entry.variants[index];
+      const savedNote = entry.notes?.[index];
+      index++;
+      if (variant === 0 || variant === 1) {
+        const p = packet(base, variant);
+        const [first, second] = p.solution.proof.map(ref => {
+          const card = p.cards.find(item => item.id === ref.card);
+          return { card, text: '〈' + card.title + '〉 ' + card.lines[ref.line], art: cardArt(p.id, card) };
+        });
+        add(vol.year, label + ' · 첫 단서', p.title, [...p.lead, first.text], first.art);
+        add(vol.year, label + ' · 이어진 기록', second.card.title, [second.text, conclusion(p), ...p.aftermath], second.art);
+      } else if (savedNote?.text) {
+        add(vol.year, label + ' · 이전 판에 남긴 쪽지', base.title, savedNote.text.split('\n'), art);
+      } else {
+        add(vol.year, label + ' · 기록 앞에서', base.title, base.lead, art);
+      }
+      if (i === 0) {
+        const story = interludes[c];
+        const path = story.paths.find(item => item.id === entry.paths[c]);
+        if (path) path.pages.forEach((page, n) => {
+          const body = n === 0 ? [...story.opening, ...page.body] : [...page.body];
+          if (n === path.pages.length - 1) body.push(story.parting);
+          const illustration = story.image && story.alt ? { image: story.image, alt: story.alt } : art;
+          add(vol.year, '기록 사이 · ' + path.person, page.title, body, illustration);
+        });
+      }
+    });
+    add(vol.year, label + ' · 장 마침', vol.title, vol.closing, art);
+  });
+  const end = endings.find(item => item.id === entry.endingId);
+  const modern = modernEpilogues[end.id];
+  add(volumes.at(-1).year, '선택한 마지막 쪽', end.title, end.body, chapterArt.at(-1));
+  add(Number.parseInt(modern.year, 10), '에필로그', modern.title, [...modernBody(modern, entry.paths), modern.lastLine], todayArt);
+  return { ...bookInfo(entry), pages };
+}
+
 function elem(tag, cls, text) {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
   if (text !== undefined && text !== null) node.textContent = text;
   return node;
+}
+
+function cardArt(puzzleId, card) {
+  const key = puzzleId + '--' + card.id;
+  return { image: './assets/cards/' + key + '.webp', alt: earlyAlt[key] || lateAlt[key] || card.title };
+}
+
+function cardPicture(puzzleId, card, className, decorative) {
+  const art = cardArt(puzzleId, card);
+  const image = elem('img', className);
+  image.src = art.image;
+  image.alt = decorative ? '' : art.alt;
+  image.decoding = 'async';
+  return image;
+}
+
+function scenePlate(art) {
+  const picture = elem('img', 'river-scene-plate');
+  picture.src = art.image;
+  picture.alt = art.alt;
+  picture.decoding = 'async';
+  return picture;
 }
 
 function paragraphs(cls, lines) {
@@ -226,6 +381,7 @@ export function startRiver(api) {
   let moveHead = true;
   let previousScene = '';
   let turning = false;
+  let revealReader = false;
   write(SAVE, run);
 
   const vol = () => volumes[run.chapter];
@@ -306,7 +462,7 @@ export function startRiver(api) {
 
   function opening(board) {
     heading(board, chapterLabel(), vol().title);
-    board.append(paragraphs('river-prose', vol().opening));
+    board.append(paragraphs('river-prose', chapterOpening(run.chapter, run.paths)));
     board.append(elem('p', 'river-prompt', '이번 장에서 빌릴 솜씨를 고르자. 기록을 대조할 때 한 번 쓸 수 있다.'));
     const picks = elem('div', 'river-theories river-perspectives');
     Object.entries(perspective).forEach(([id, item], i) => {
@@ -331,12 +487,13 @@ export function startRiver(api) {
       const marked = use()?.puzzle === run.puzzle && use()?.card === card.id;
       const b = button('source-' + card.id, 'river-source' + (active === card.id ? ' is-active' : '') + (marked ? ' is-marked' : ''), () => {
         turning = activeCard().id !== card.id;
+        revealReader = true;
         run.card = card.id;
         refresh();
       });
       b.dataset.index = String(i);
       b.setAttribute('aria-pressed', String(active === card.id));
-      b.append(elem('span', 'river-source-meta', marked ? '● 먹점 · 창작 기록' : '창작 기록 ' + (i + 1)), elem('strong', '', card.title), elem('small', '', card.source));
+      b.append(cardPicture(puzzle().id, card, 'river-card-thumb', true), elem('span', 'river-source-meta', marked ? '● 먹점 · 창작 기록' : '창작 기록 ' + (i + 1)), elem('strong', '', card.title), elem('small', '', card.source));
       rack.append(b);
     });
     return rack;
@@ -359,7 +516,10 @@ export function startRiver(api) {
   function reader() {
     const card = activeCard();
     const area = elem('article', 'river-reader' + (turning ? ' is-turning' : ''));
+    area.tabIndex = -1;
+    area.setAttribute('aria-label', card.title);
     area.append(elem('div', 'river-reader-kicker', '기록 펼치기 · ' + card.source), elem('h3', '', card.title));
+    area.append(cardPicture(puzzle().id, card, 'river-card-art', false));
     const lines = elem('div', 'river-lines');
     lines.setAttribute('aria-label', card.title + '에서 증거로 끼울 문장');
     card.lines.forEach((line, i) => {
@@ -370,7 +530,11 @@ export function startRiver(api) {
       b.append(elem('span', 'river-line-mark', pinned ? '✓' : '+'), elem('span', 'river-line-text', line));
       lines.append(b);
     });
-    area.append(lines);
+    area.append(lines, control('back-to-cards', '다른 카드 고르기', () => {
+      const source = panel.querySelector('.river-source.is-active');
+      source?.focus({ preventScroll: true });
+      source?.scrollIntoView?.({ block: 'center', behavior: 'auto' });
+    }, 'is-subtle river-card-back'));
     return area;
   }
   function pinBoard() {
@@ -452,6 +616,8 @@ export function startRiver(api) {
       run.perspectives.splice(run.chapter);
       run.files.splice(run.chapter);
       run.powers.splice(run.chapter);
+      run.paths.splice(run.chapter);
+      run.page = -1;
       run.puzzle = 0;
       resetDraft();
       transition('opening');
@@ -513,10 +679,47 @@ export function startRiver(api) {
     board.append(elem('blockquote', 'river-resolution', conclusion(puzzle())), paragraphs('river-prose', puzzle().aftermath));
     board.append(elem('p', 'river-reward', '기록첩에 연결을 남겼다 · +' + item.points + (item.streak > 1 ? ' · ' + item.streak + '연속' : '')));
     const more = run.puzzle + 1 < vol().puzzles.length;
-    board.append(controls(control('after-next', more ? '다음 기록 펼치기' : '이 장의 마지막 쪽', () => {
-      if (more) { run.puzzle++; resetDraft(); transition('puzzle'); }
+    board.append(controls(control('after-next', more ? '기록 사이의 이야기' : '이 장의 마지막 쪽', () => {
+      if (more) { run.page = -1; transition('interlude'); }
       else transition('closing');
     }, 'is-primary')));
+  }
+
+  function between(board) {
+    const story = interludes[run.chapter];
+    const path = story.paths.find(item => item.id === run.paths[run.chapter]);
+    function turnTo(index) {
+      run.page = index;
+      transition('interlude', 'paper');
+    }
+    if (run.page < 0) {
+      heading(board, chapterLabel() + ' · 기록 사이', story.title);
+      board.append(scenePlate(story.image && story.alt ? story : chapterArt[run.chapter]));
+      board.append(paragraphs('river-prose', story.opening));
+      const choices = elem('div', 'river-theories river-interlude-paths');
+      story.paths.forEach((item, i) => {
+        choices.append(choiceCard('path-' + item.id, 'river-theory', String(i + 1), item.label, item.person, () => {
+          run.paths[run.chapter] = item.id;
+          turnTo(0);
+        }));
+      });
+      board.append(choices);
+      return;
+    }
+    const page = path.pages[run.page];
+    const lastPage = run.page === path.pages.length - 1;
+    heading(board, vol().year + '년 · ' + path.person + ' · ' + (run.page + 1) + '/' + path.pages.length, page.title);
+    board.append(paragraphs('river-prose', page.body));
+    if (lastPage) board.append(elem('p', 'river-parting', story.parting));
+    const actions = [lastPage ? control('path-continue', '다음 기록 펼치기', () => {
+      run.puzzle++;
+      run.page = -1;
+      resetDraft();
+      transition('puzzle');
+    }, 'is-primary') : control('path-next', '다음 쪽', () => turnTo(run.page + 1), 'is-primary')];
+    if (run.page > 0) actions.push(control('path-prev', '앞쪽 다시 읽기', () => turnTo(run.page - 1), 'is-subtle'));
+    actions.push(control('path-change', '다른 인물의 이야기', () => turnTo(-1), 'is-subtle'));
+    board.append(controls(...actions));
   }
   function closing(board) {
     heading(board, chapterLabel() + ' · 장 마침', vol().title);
@@ -544,14 +747,22 @@ export function startRiver(api) {
     const path = run.perspectives.map((id, i) => volumes[i].year + ' · ' + perspective[id].title).join('  /  ');
     heading(board, '마지막 쪽 · 선택한 결말', end.title);
     board.append(paragraphs('river-prose', end.body), elem('p', 'river-reward', '나의 기록 경로 · ' + path));
-    board.append(controls(control('print-edition', '기록첩 완성하기', () => {
-      const result = { endingId: end.id, endingTitle: end.title, score: score(), chapterCount: volumes.length };
+    board.append(controls(control('read-epilogue', '오늘에 닿은 다음 쪽', () => transition('epilogue', 'paper'), 'is-primary'),
+      control('revise-ending', '다른 마지막 쪽 살펴보기', () => transition('choice'), 'is-subtle')));
+  }
+  function epilogue(board) {
+    const end = endings.find(item => item.id === run.ending);
+    const page = modernEpilogues[end.id];
+    heading(board, '에필로그 · ' + Number.parseInt(page.year, 10) + '년', page.title);
+    board.append(scenePlate(todayArt), paragraphs('river-prose', modernBody(page, run.paths)), elem('p', 'river-epilogue-last', page.lastLine));
+    board.append(controls(control('print-edition', '이 이야기로 책 완성하기', () => {
+      const result = { endingId: end.id, endingTitle: end.title, score: score(), chapterCount: volumes.length, bookId: keepBook(run) };
       write(LAST, { edition: EDITION, notes: notebook(run), result });
       riverReset();
       dispose();
       api.sfx('win');
       api.finish(result);
-    }, 'is-primary'), control('revise-ending', '다른 마지막 쪽 살펴보기', () => transition('choice'), 'is-subtle')));
+    }, 'is-primary'), control('return-ending', '앞쪽 다시 읽기', () => transition('ending', 'paper'), 'is-subtle')));
   }
   function render() {
     if (!alive) return;
@@ -559,10 +770,13 @@ export function startRiver(api) {
     const board = elem('section', 'river-board');
     board.dataset.phase = run.phase;
     board.dataset.step = run.step;
-    const scene = scenes.includes(puzzle().scene) ? puzzle().scene : scenes[run.chapter % scenes.length];
+    let scene = scenes.includes(puzzle().scene) ? puzzle().scene : scenes[run.chapter % scenes.length];
+    if (run.phase === 'epilogue') scene = 'today';
+    if (run.phase === 'interlude') scene = 'interlude-' + vol().year;
     if (scene !== previousScene) { api.setScene(scene); previousScene = scene; }
-    api.status({ chapter: run.chapter + 1, puzzle: run.puzzle + 1, found: run.history.length, total, streak: streak(), mode: run.mode, ink: run.ink });
-    const screens = { mode, opening, puzzle: deduction, stop: checkpoint, aftermath, closing, choice: choices, ending: edition };
+    api.status({ chapter: run.chapter + 1, puzzle: run.puzzle + 1, found: run.history.length, total, streak: streak(), mode: run.mode, ink: run.ink,
+      phase: run.phase, year: run.phase === 'epilogue' ? Number.parseInt(modernEpilogues[run.ending].year, 10) : vol().year });
+    const screens = { mode, opening, puzzle: deduction, stop: checkpoint, aftermath, interlude: between, closing, choice: choices, ending: edition, epilogue };
     screens[run.phase](board);
     const oldScroll = panel.scrollTop;
     panel.replaceChildren(board);
@@ -578,6 +792,16 @@ export function startRiver(api) {
         target?.focus({ preventScroll: true });
       }
     }
+    if (revealReader && globalThis.matchMedia?.('(max-width: 700px)').matches) {
+      const reader = board.querySelector('.river-reader');
+      const top = reader?.getBoundingClientRect?.().top;
+      const bottom = Math.min(globalThis.innerHeight, panel.getBoundingClientRect?.().bottom ?? Infinity);
+      if (top > bottom - 80) {
+        reader.focus({ preventScroll: true });
+        reader.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+      }
+    }
+    revealReader = false;
   }
   function click(event) {
     const target = event.target.closest?.('button[data-river-action]');
