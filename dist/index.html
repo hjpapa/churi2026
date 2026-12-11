@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="./press.css">
 <link rel="stylesheet" href="./river-table.css">
 <link rel="stylesheet" href="./book.css">
+<link rel="stylesheet" href="./first-case-guide.css">
 </head>
 <body>
 <svg class="glyphs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -29,17 +30,19 @@
 <header class="mast"><div class="imprint"><span class="stamp"><svg><use href="#press"/></svg></span><span class="imprint-word">여백 문고</span></div>
 <div class="desk-status" id="desk-status" hidden><span id="chapter-hud"></span><span id="found-hud"></span><span id="ink-hud" hidden></span></div>
 <nav class="tools" aria-label="게임 도구">
+<button type="button" id="help-btn" class="tool help-tool" aria-haspopup="dialog">게임 방법</button>
 <button type="button" id="home-btn" class="tool" aria-label="저장하고 표지로" title="저장하고 표지로" hidden><svg><use href="#back"/></svg></button>
 <button type="button" id="notes-btn" class="tool" aria-label="기록첩" title="기록첩" hidden><svg><use href="#book"/></svg></button>
 <button type="button" id="volume-btn" class="tool" aria-label="소리 끄기" title="소리 끄기"><svg><use href="#sound"/></svg></button>
 <button type="button" id="size-btn" class="tool" aria-label="전체 화면" title="전체 화면"><svg><use href="#expand"/></svg></button>
 </nav></header>
 <section class="cover" id="cover" aria-labelledby="novel-title">
-  <div class="cover-series"><i></i> 역사소설 카드 로그라이크</div>
+  <div class="cover-series"><i></i><span id="cover-place">첫 사건 · 1919년 모란인쇄소</span></div>
   <h1 id="novel-title">여백의<br>사람들<span class="title-stop" aria-hidden="true"></span></h1>
   <p class="volume-name"><span></span>잉크가 마르기까지</p>
-  <p class="cover-copy">광복을 맞은 저녁, 다정이 어머니의 원고를 펼쳤다.<br class="wide-br"> 이름 석 자가 빠진 자리에 붉은 실이 묶여 있었다.</p>
-  <div class="cover-actions"><button type="button" id="begin" class="primary"><svg><use href="#read"/></svg><span>첫 장 펼치기</span></button><button type="button" id="archive-btn" class="ghost"><svg><use href="#book"/></svg>기록 보관함</button></div>
+  <div class="cover-copy"><p id="cover-question">인쇄소는 첫 만세 소리가 들리기 전에 문을 닫았을까?</p><p id="cover-control">서로 다른 기록 카드에서 단서 문장을 하나씩 누르고, 그날의 순서를 골라 봐.</p></div>
+  <div class="cover-actions"><button type="button" id="begin" class="primary"><svg><use href="#read"/></svg><span>은서와 첫 사건 풀기</span></button><button type="button" id="archive-btn" class="ghost"><svg><use href="#book"/></svg>기록 보관함</button></div>
+  <button type="button" id="other-start" class="cover-alternative" aria-haspopup="dialog">다른 방식으로 시작</button>
 </section>
 <footer id="timeline" class="timeline"><span class="timeline-word">역사 연표</span><div class="years">
 <button type="button" data-source="march">1919</button><i></i><button type="button" data-source="gwangju">1929</button><i></i><button type="button" data-source="language">1942</button><i></i><button type="button" data-source="liberation">1945</button>

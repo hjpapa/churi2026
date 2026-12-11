@@ -591,3 +591,144 @@
     border: 1px solid #b1a17f;
   }
 }
+
+/* The solved case becomes a proof sheet from the characters' print shop. */
+.proof-print {
+  margin-block: 1rem;
+  padding: clamp(14px, 2vw, 24px);
+  color: #302d24;
+  border: 1px solid #bcaa89;
+  border-top: 4px solid #a95842;
+  background: linear-gradient(122deg, #f6ead2, #e9d8b6);
+  box-shadow: 1px 3px #a29579, 3px 5px #182323;
+}
+.proof-print .proof-sequence {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(5px, 1vw, 12px);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.proof-frame { min-width: 0; }
+.proof-frame .proof-picture {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border: 1px solid #a49679;
+  display: block;
+  margin-bottom: .35rem;
+}
+.proof-time {
+  display: block;
+  color: #853a29;
+  font: 700 .85rem/1.5 var(--rt-body);
+}
+.proof-frame strong { font: 700 clamp(.97rem, 1.5vw, 1.15rem)/1.45 var(--rt-title); }
+.proof-answer { margin: 0; font: 700 clamp(1.13rem, 1.8vw, 1.4rem)/1.55 var(--rt-title); }
+.proof-link { margin: .72rem 0; font-size: 1rem; line-height: 1.6; }
+.proof-sources { border-top: 1px solid #b7a681; padding-top: .4rem; }
+.proof-sources summary {
+  cursor: pointer;
+  color: #55432d;
+  font: 700 .94rem/1.5 var(--rt-body);
+  padding-block: .4rem;
+}
+.proof-sources summary:focus-visible { outline: 2px solid #8b392f; outline-offset: 2px; }
+.proof-quote { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; margin-top: .65rem; }
+.proof-quote .proof-picture { width: 64px; height: auto; }
+.proof-quote strong { color: #883c2b; font-size: .88rem; }
+.proof-quote p { margin: .15em 0 0; font-size: 1rem; line-height: 1.6; }
+@media (max-width: 380px) {
+  .proof-print { padding: 11px; }
+  .proof-frame strong { font-family: var(--rt-body); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .proof-print { animation: paper-settle .23s ease-out; }
+  @keyframes paper-settle {
+    from { transform: translateY(-5px); opacity: .72; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+}
+
+/* The question stays together with the player's next move at the case table. */
+.river-case-head { display: flow-root; }
+.river-case-head .river-heading { max-width: 42ch; }
+.river-case-head .river-prompt {
+  font: 700 clamp(1.12rem, 2.15vw, 1.65rem)/1.55 var(--rt-title);
+  margin-block: .55rem;
+  color: #fff3d5;
+}
+.river-next-step {
+  display: block;
+  padding: .55rem .85rem;
+  margin: .65rem 0;
+  max-width: 79ch;
+  background: #28453e;
+  border-inline-start: 3px solid #deb981;
+  color: #fff2cd;
+  font: 650 clamp(1rem, 1.3vw, 1.12rem)/1.55 var(--rt-body);
+}
+.river-reader-actions {
+  grid-area: back;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: .55rem;
+}
+.river-board[data-step="sources"][data-reader="closed"] .river-desk {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "sources" "pins";
+}
+.river-board[data-step="sources"][data-reader="closed"] .river-pins {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.river-board .river-reward { font: 700 1rem/1.55 var(--rt-body); }
+.river-board .river-reader .river-line:focus-visible { outline-color: #95452f; outline-offset: 0; }
+@media (max-width: 700px) {
+  .river-board[data-reader] .river-heading { font-size: clamp(1.35rem, 6vw, 1.85rem); }
+  .river-case-head .river-prompt { font-size: 1.12rem; }
+  .river-next-step { padding: .5rem .66rem; }
+  .river-reader-actions .river-button { min-height: 44px; }
+}
+.river-next-step {
+  display: flex;
+  gap: 8px 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.river-step-count { color: #ffde9e; white-space: nowrap; }
+.river-next-step > span { flex: 1 1 190px; }
+.river-case-story { margin-block: .55rem .75rem; color: #e6ddc5; }
+.river-case-story summary {
+  width: fit-content;
+  color: #ebcf99;
+  cursor: pointer;
+  padding-block: .4rem;
+  text-underline-offset: .16em;
+}
+.river-case-story summary:hover { text-decoration: underline; }
+.river-case-story summary:focus-visible { outline: 2px solid #f0bd83; outline-offset: 2px; }
+.river-board .river-source[data-pinned="true"] .river-source-meta {
+  color: #1e5744;
+  font-weight: 800;
+}
+.river-board .river-source[data-pinned="true"]::after {
+  background: #38684c;
+  box-shadow: 0 0 0 1px #2d4d3e;
+}
+.river-board[data-reader="open"] .river-reader {
+  grid-template-areas: "art kicker" "art heading" "art lines" "art notice" "art back";
+}
+.river-reader > .river-message {
+  grid-area: notice;
+  margin: .45rem 0 0;
+  font-size: .94rem;
+}
+.river-board .river-reader .river-reader-actions { margin-top: .65rem; }
+@media (max-width: 850px) {
+  .river-board[data-reader="open"] .river-reader {
+    grid-template-areas: "kicker" "heading" "art" "lines" "notice" "back";
+  }
+}

@@ -60,12 +60,17 @@ function mode(value) {
 function home() {
   cleanup?.(); cleanup=null;
   mode('home');scene('title');
-  el('begin').querySelector('span').textContent=riverActive()?'읽던 장 이어가기':'첫 장 펼치기';
+  const continuing=riverActive();
+  el('begin').querySelector('span').textContent=continuing?'읽던 장 이어가기':'은서와 첫 사건 풀기';
+  el('other-start').textContent=continuing?'먼저 조작 연습하기':'다른 방식으로 시작';
+  el('cover-place').textContent=continuing?'모란인쇄소 · 읽던 이야기':'첫 사건 · 1919년 모란인쇄소';
+  el('cover-question').textContent=continuing?'지난번에 펼친 장에서 이야기가 이어져.':'인쇄소는 첫 만세 소리가 들리기 전에 문을 닫았을까?';
+  el('cover-control').textContent=continuing?'바로 이어 가거나 짧은 예시로 조작을 연습해 봐.':'서로 다른 기록 카드에서 단서 문장을 하나씩 누르고, 그날의 순서를 골라 봐.';
 }
 function status(info) {
   const year=info.year || volumes[info.chapter-1].year;
   el('chapter-hud').textContent=(info.phase==='epilogue'?'오늘 · ':'')+year+'년';
-  el('found-hud').textContent='연결 '+info.found+'/'+info.total;
+  el('found-hud').textContent='해결 '+info.found+'/'+info.total;
   el('ink-hud').hidden=info.mode!=='challenge';
   el('ink-hud').textContent='잉크 '+info.ink;
 }
@@ -82,10 +87,11 @@ function finish(result) {
   area.replaceChildren(tag('span','모란인쇄소 · 판권지','c-kicker'),title,p('「'+result.endingTitle+'」를 담은 한 권이 나왔다. 열두 살 은서가 그린 신발에서 오늘의 윤슬에게까지, 이번 판에서 만난 사람들의 이야기가 이어진다.'),actions);
   title.focus({preventScroll:true});
 }
-function start() {
+function start(entry='guided') {
   cleanup?.();
   audio.sfx('press');mode('play');
-  cleanup=startRiver({panel,setScene:scene,sfx:key=>audio.sfx(soundNames[key]||'tap'),status,finish,exit:home});
+  const saved=riverActive();
+  cleanup=startRiver({panel,setScene:scene,sfx:key=>audio.sfx(soundNames[key]||'tap'),status,finish,exit:home,showHelp},saved?undefined:entry);
 }
 function showDialog(title, reading=false) {
   if(!library.open) previousFocus=document.activeElement;
@@ -94,6 +100,87 @@ function showDialog(title, reading=false) {
   el('library-body').replaceChildren();
   if(!library.open) library.showModal();
   return el('library-body');
+}
+
+function chooseStart() {
+  if(riverActive()) {showHelp();return}
+  const body=showDialog('어떻게 사건을 풀까?');
+  const list=tag('div',undefined,'start-choices');
+  for(const [id,title,description] of [
+    ['free','혼자 추리하기','처음부터 단서를 직접 골라. 몇 번이고 고쳐 볼 수 있어.'],
+    ['challenge','잉크 세 방울 도전','틀릴 때마다 잉크가 줄어. 다 쓰면 그 장부터 다시 도전해.']
+  ]) {
+    const pick=button('','start-choice',()=>{library.close();start(id)});
+    pick.dataset.startMode=id;
+    pick.append(tag('strong',title),tag('span',description));list.append(pick);
+  }
+  body.append(list);
+  list.firstElementChild.focus({preventScroll:true});
+}
+
+function showHelp() {
+  audio.sfx('paper');
+  const body=showDialog('게임 방법');
+  const guide=tag('div',undefined,'help-practice');
+  const heading=tag('h3','종이별은 어느 상자에 있을까?');
+  const instruction=p('카드 두 장에서 단서 문장을 하나씩 누른 뒤, 두 문장에 맞는 답을 골라 봐.');
+  const exercise=tag('div',undefined,'help-exercise');
+  const feedback=tag('p',undefined,'help-feedback');
+  feedback.setAttribute('role','status');
+  const saved=riverActive();
+  const leaveText=saved?'읽던 사건으로':game.dataset.mode==='play'?'사건으로 돌아가기':'원래 화면으로';
+  const leave=button(leaveText,'help-leave',()=>{
+    library.close();
+    if(saved&&game.dataset.mode==='home') start();
+  });
+  guide.append(instruction,heading,exercise,feedback,leave);body.append(guide);
+
+  const steps=[
+    {label:'첫 번째 카드 · 미나의 쪽지', question:'종이별을 어디에 넣었을까?', answers:[
+      ['yellow','종이별은 노란색이야.','별 색깔을 알게 됐어. 이번에는 어디에 넣었는지 찾아봐.'],
+      ['star-envelope','종이별을 봉투에 넣었어.']
+    ]},
+    {label:'두 번째 카드 · 준이의 쪽지', question:'그 봉투는 어디로 갔을까?', answers:[
+      ['envelope-green','그 봉투를 초록 상자에 넣었어.'],
+      ['wood','상자는 나무로 만들었어.','상자의 재료를 알게 됐어. 봉투가 들어간 쪽은 어느 상자일까?']
+    ]},
+    {label:'두 문장을 이으면', question:'종이별은 어느 상자 안에 있을까?', answers:[
+      ['green','초록 상자'],
+      ['red','빨간 상자','봉투가 들어간 상자의 색깔을 다시 살펴봐.']
+    ]}
+  ];
+  const clues=[];
+  function draw(index,focus=true) {
+    exercise.replaceChildren();feedback.textContent='';
+    if(clues.length) {
+      const found=tag('ul',undefined,'help-found');
+      found.setAttribute('aria-label','내가 고른 단서');
+      for(const clue of clues) found.append(tag('li',clue));
+      exercise.append(found);
+    }
+    if(index===steps.length) {
+      const done=tag('strong','맞았어. 종이별이 봉투에 있고 봉투는 초록 상자에 있으니, 별도 그 안에 있어.','help-done');
+      done.tabIndex=-1;
+      const replay=button('다시 해 보기','help-replay',()=>{clues.length=0;draw(0)});
+      replay.dataset.helpAction='replay';exercise.append(done,replay);done.focus({preventScroll:true});return;
+    }
+    const step=steps[index];
+    const label=tag('span',step.label,'help-label');
+    const prompt=tag('h4',step.question);prompt.tabIndex=-1;
+    const answers=tag('div',undefined,'help-answers');
+    for(const [id,answer,tryAgain] of step.answers) {
+      const pick=button(answer,'help-answer',()=>{
+        if(tryAgain) {feedback.textContent=tryAgain;return}
+        if(index<2) clues.push(answer);
+        audio.sfx('paper');draw(index+1);
+      });
+      pick.dataset.helpAction=id;answers.append(pick);
+    }
+    exercise.append(label,prompt,answers);
+    if(focus) prompt.focus({preventScroll:true});
+  }
+  draw(0,false);
+  heading.tabIndex=-1;heading.focus({preventScroll:true});
 }
 
 // Remember each edition independently, including when persistent storage is unavailable.
@@ -273,7 +360,9 @@ function openArchive(section='notes',selected) {
   else body.append(...(section==='people'?people():notesContent()));
   if(navigating) currentTab?.focus({preventScroll:true});
 }
-el('begin').onclick=start;
+el('begin').onclick=()=>start('guided');
+el('other-start').onclick=chooseStart;
+el('help-btn').onclick=showHelp;
 el('home-btn').onclick=()=>{audio.sfx('paper');home();el('begin').focus()};
 el('notes-btn').onclick=el('archive-btn').onclick=()=>{audio.sfx('paper');openArchive('notes')};
 document.querySelectorAll('[data-source]').forEach(b=>b.addEventListener('click',()=>{audio.sfx('paper');openArchive('history',b.dataset.source)}));
