@@ -101,6 +101,7 @@
   background: #253431;
 }
 .book-illustration img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.book-illustration:not(.is-card) img { object-position: 68% center; }
 .book-illustration.is-card { background: #dbcaac; }
 .book-illustration.is-card img { object-fit: contain; }
 .book-sheet {
