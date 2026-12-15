@@ -4,15 +4,27 @@ const phrases = {
   treaty:  [[1, 62], [3, 65], [8, 60], [13, 57], [19, 62]],
   annex:   [[1, 62], [3, 65], [9, 60], [17, 55]],
   print:   [[2, 57], [5, 62], [9, 60], [12, 55], [18, 57], [21, 62]],
+  children:[[1, 65], [3, 67], [5, 69], [10, 72], [14, 69], [17, 65], [21, 62]],
+  june:    [[1, 57], [4, 62], [7, 65], [10, 67], [15, 62], [19, 60]],
+  village: [[1, 62], [6, 69], [9, 67], [12, 69], [18, 65], [22, 62]],
+  spelling:[[0, 60], [3, 62], [8, 65], [10, 62], [16, 57], [20, 60]],
+  runner:  [[1, 62], [4, 65], [6, 67], [9, 69], [12, 67], [16, 69], [21, 72]],
+  chongqing:[[1, 55], [6, 60], [9, 62], [14, 65], [18, 62]],
   school:  [[1, 65], [4, 67], [8, 69], [15, 67], [20, 62]],
   archive: [[2, 60], [8, 57], [16, 55], [20, 60]],
   dawn:    [[1, 62], [4, 67], [7, 69], [13, 72], [18, 69], [22, 67]],
   today:   [[1, 62], [5, 65], [8, 67], [14, 69], [21, 62]]
 };
-const secondsPerStep = { title: 0.54, treaty: 0.52, annex: 0.64, print: 0.47, school: 0.52, archive: 0.63, dawn: 0.6, today: 0.65 };
+const secondsPerStep = {
+  title: 0.54, treaty: 0.52, annex: 0.64, print: 0.47, school: 0.52, archive: 0.63, dawn: 0.6, today: 0.65,
+  children: 0.44, june: 0.47, village: 0.54, spelling: 0.55, runner: 0.42, chongqing: 0.59
+};
 const interludeMusic = {
   'interlude-1905': 'treaty',
   'interlude-1919': 'print',
+  'interlude-1923': 'children',
+  'interlude-1931': 'village',
+  'interlude-1936': 'runner',
   'interlude-1929': 'school',
   'interlude-1942': 'archive',
   'interlude-1945': 'dawn'
@@ -174,6 +186,21 @@ export function createPressSound() {
       rustle(at, 0.06, 0.12, 1900, 480, 0.003);
       tone(402, at + 0.032, 0.06, 0.043, 'sine', -2);
       tone(151, at + 0.125, 0.072, 0.062, 'triangle', -6);
+    } else if (name === 'roll' || name === 'wood') {
+      const taps = name === 'wood' ? [0, .13] : [0, .105, .185, .244, .282];
+      taps.forEach((offset, i) => {
+        tone(178 + (i % 2) * 48, at + offset, .13, .115 / (i + 1), 'triangle', -3);
+        rustle(at + offset, .06, .07 / (i + 1), 1470, 490, .003);
+      });
+    } else if (name === 'thread') {
+      rustle(at, .32, .064, 900, 3350, .06);
+      string(72, at + .25, .47, .052);
+    } else if (name === 'wind') {
+      rustle(at, .52, .12, 620, 1720, .16);
+      rustle(at + .31, .51, .075, 1320, 410, .11);
+    } else if (name === 'chime') {
+      tone(880, at, .59, .046);
+      tone(1320, at + .04, .41, .022);
     } else if (name === 'paper') {
       rustle(at, 0.19, 0.11, 820, 3160, 0.035);
       rustle(at + 0.115, 0.15, 0.073, 2440, 770, 0.014);

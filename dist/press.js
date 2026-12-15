@@ -12,11 +12,19 @@ const backgrounds = {
   treaty: 'press-1905', annex: 'press-1910', 'interlude-1905': 'interlude-1905',
   title: 'title-river', print: 'print', school: 'school', archive: 'archive-historical', dawn: 'dawn', today: 'today', 'today-signed': 'today-signed',
   'interlude-1919': 'interlude-1919', 'interlude-1929': 'interlude-1929',
+  children: 'story-children', june: 'story-june', village: 'story-village', spelling: 'story-spelling',
+  runner: 'story-runner', chongqing: 'story-chongqing',
+  'interlude-1923': 'interlude-1923', 'interlude-1931': 'interlude-1931', 'interlude-1936': 'interlude-1936',
   'interlude-1942': 'interlude-1942', 'interlude-1945': 'interlude-1945'
 };
 const caseCount = volumes.reduce((sum, volume) => sum + volume.puzzles.length, 0);
-const dates = {treaty:'1905년 11월 17일',annex:'1910년 8월 22일·29일',march:'1919년 3월 1일',gwangju:'1929년 11월 3일',language:'1942년 10월',liberation:'1945년 8월 15일'};
-const soundNames = {tap:'tap',clue:'paper',miss:'invalid',win:'match',pulse:'press',paper:'paper',match:'match',press:'press',invalid:'invalid'};
+const dates = {
+  treaty:'1905년 11월 17일', annex:'1910년 8월 22일·29일', march:'1919년 3월 1일',
+  children:'1923년 5월 1일', june:'1926년 6월 10일', gwangju:'1929년 11월 3일',
+  village:'1931년 여름', spelling:'1933년 10월 29일', runner:'1936년 8월', chongqing:'1940년 9월 17일',
+  language:'1942년 10월', liberation:'1945년 8월 15일'
+};
+const soundNames = {clue:'paper',miss:'invalid',win:'match',pulse:'press'};
 const editionsKey = 'yeobaek-people-endings-v1';
 let cleanup;
 let currentScene = 'title';
@@ -70,7 +78,10 @@ function home() {
     ? journey.year + '년 · 사건 ' + journey.found + '/' + journey.total + ' 해결'
     : '1905년부터 광복까지 · 역사 추리 게임';
   el('cover-question').textContent = journey?.title || '원고에서 사라진 이름, 누가 지웠을까?';
-  el('cover-control').textContent = journey?.next || '그림 카드에서 단서 두 줄을 찾아봐. 사건 10개를 풀면 세 세대의 이야기가 한 권의 책이 돼.';
+  const earlier = journey && journey.total < caseCount;
+  el('cover-control').textContent = journey
+    ? journey.next + (earlier ? ' 새 사건까지 보려면 ‘새로 플레이’로 ' + caseCount + '개 사건을 시작해.' : '')
+    : '그림 속 인물들을 돕고 카드에서 단서 두 줄을 찾아봐. 사건 ' + caseCount + '개를 풀면 네 이야기가 한 권의 책이 돼.';
 }
 
 function openMap() {
@@ -87,7 +98,7 @@ function openMap() {
   });
   const directions = tag('div');
   directions.append(tag('strong', journey ? journey.title : '사라진 이름의 비밀을 찾아라'),
-    p(journey?.next || '한 사건마다 카드 두 장에서 한 줄씩 찾아. 사건 10개를 풀면 내 책이 완성돼.'));
+    p(journey?.next || '한 사건마다 카드 두 장에서 한 줄씩 찾아. 사건 ' + total + '개를 풀면 내 책이 완성돼.'));
   summary.append(directions, go);
   body.append(summary);
   const route = tag('ol', undefined, 'case-route');
@@ -101,7 +112,8 @@ function openMap() {
     illustration.src = './assets/' + backgrounds[vol.puzzles[0].scene] + '.webp';
     illustration.alt = '';
     const list = tag('div');
-    const span = vol.year === 1905 ? '1905·1910' : vol.year;
+    const years = [...new Set(vol.puzzles.map(p => p.year || vol.year))];
+    const span = years.join('·');
     list.append(tag('strong', span + '년 · ' + vol.title));
     if (current === chapter && found < total) era.setAttribute('aria-current', 'step');
     for (const puzzle of vol.puzzles) {
@@ -111,7 +123,7 @@ function openMap() {
       const row = tag(solved ? 'details' : 'div', undefined, 'route-node');
       row.dataset.state = solved ? 'solved' : active ? 'current' : 'future';
       const caption = tag(solved ? 'summary' : 'span');
-      caption.append(tag('b', status), tag('span', (vol.year === 1905 ? (puzzle.year || vol.year) + '년 · ' : '') + puzzle.title));
+      caption.append(tag('b', status), tag('span', (years.length > 1 ? (puzzle.year || vol.year) + '년 · ' : '') + puzzle.title));
       row.append(caption);
       if (solved) row.append(p(notes[index].text));
       list.append(row);
@@ -158,7 +170,7 @@ function start(entry='guided') {
   cleanup?.();
   audio.sfx('press');mode('play');
   const saved=riverActive();
-  cleanup=startRiver({panel,storyButton:el('story-btn'),setScene:scene,sfx:key=>audio.sfx(soundNames[key]||'tap'),status,finish,exit:home,showHelp},saved?undefined:entry);
+  cleanup=startRiver({panel,storyButton:el('story-btn'),setScene:scene,sfx:key=>audio.sfx(soundNames[key]||key),status,finish,exit:home,showHelp},saved?undefined:entry);
 }
 function showDialog(title, reading=false) {
   if(!library.open) previousFocus=document.activeElement;
@@ -183,7 +195,7 @@ function confirmReplay(onCancel = () => library.close()) {
     start('guided');
   }));
   body.append(tag('strong', journey.year + '년 · 사건 ' + journey.found + '/' + journey.total + ' 해결'),
-    p('지금 하던 판은 이어 할 수 없게 돼. 기록첩에 모은 단서와 책장에 있는 책은 그대로 남아.'),actions);
+    p('새 판에서는 사건 ' + caseCount + '개를 풀게 돼. 지금 하던 판은 이어 할 수 없어. 기록첩에 모은 단서와 책장에 있는 책은 그대로 남아.'),actions);
   cancel.focus({preventScroll:true});
 }
 
@@ -209,6 +221,7 @@ function showHelp() {
   const guide=tag('div',undefined,'help-practice');
   const heading=tag('h3','연습 · 종이별을 찾아라');
   const instruction=p('이야기를 읽고 ‘단서 찾기’를 눌러. 그림 카드 두 장에서 한 줄씩 골라 두 줄에 모두 맞는 추리를 확인해 봐. 위쪽 ‘사건 이야기’를 누르면 언제든 다시 읽을 수 있어.');
+  const playScene=p('그림을 누르면 인물을 도울 수 있어. 반짝이는 번호를 누르거나 행동을 골라 봐. 마지막에 고른 행동이 네 책에 남아. 바로 추리를 시작해도 돼.');
   const exercise=tag('div',undefined,'help-exercise');
   const feedback=tag('p',undefined,'help-feedback');
   feedback.setAttribute('role','status');
@@ -223,7 +236,7 @@ function showHelp() {
     library.close();
     if(game.dataset.mode==='home') start();
   });
-  guide.append(instruction,heading,exercise,feedback,leave);body.append(guide);
+  guide.append(instruction,playScene,heading,exercise,feedback,leave);body.append(guide);
 
   const steps=[
     {label:'첫 번째 카드 · 미나의 쪽지', question:'종이별을 어디에 넣었을까?', answers:[
@@ -429,10 +442,11 @@ function openArchive(section='notes',selected) {
   body.append(tabs);
   if(section==='history') {
     body.append(p('서장부터 광복까지, 이야기의 배경이 된 실제 사건입니다. 게임 속 가족의 말과 인쇄소 문서는 이 시대를 바탕으로 창작했습니다.'));
-    for(const key of Object.keys(sources)){
+    for(const key of Object.keys(dates)){
       const row=tag('details',undefined,'notepage');
       row.open=selected===key;
       row.append(tag('summary',dates[key]+' · '+sources[key].title),facts(key));body.append(row);
+      if (row.open) row.scrollIntoView({ block: 'nearest' });
       const side = outsideHistory[key];
       if(side) {
         const extra = tag('details',undefined,'notepage');

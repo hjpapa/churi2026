@@ -1,5 +1,8 @@
 // Optional conversations with fictional characters. The player can keep one on the solved page.
+import { entriesFor } from './new-threads.js';
+
 export const conversations = {
+  ...entriesFor('conversations'),
   'treaty-rumor': {
     person: '신문을 나르는 아이', ask: '할머니는 어디를 두 번 읽어 달라셔?',
     reply: '날짜요. “오늘이 며칠이냐?” 하셔서 대답하면 꼭 한 번 더 물으세요. 제가 신문을 술술 읽게 된 날을 기억해 두신대요.'

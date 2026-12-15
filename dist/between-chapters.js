@@ -1,5 +1,7 @@
 // Family scenes in the printing-shop story. Each pair offers alternative points of view.
-export const interludes = [
+import { withNewChapters } from './new-threads.js';
+
+export const classicInterludes = [
   {
     year: 1905, title: '군밤 두 알이 식기 전에',
     image: './assets/interlude-1905.webp',
@@ -240,3 +242,5 @@ export const interludes = [
     parting: '상 한가운데에 자리가 났다. 다정은 가족이 간직한 원고를 가져와 그 위에 놓고, 말린 종이 끝이 펴질 때까지 두 손을 가만히 얹었다.'
   }
 ];
+
+export const interludes = withNewChapters(classicInterludes, 'interlude');

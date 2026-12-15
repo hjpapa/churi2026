@@ -1,6 +1,9 @@
 // 사건 해설에 쓰인 역사 자료. 인물의 대사와 소품의 문장은 게임을 위해 창작했다.
 // summary에는 백과사전의 설명을 쉬운 말로 옮겼고 records는 당시 문서의 디지털 사본을 가리킨다.
+import { entriesFor } from './new-threads.js';
+
 export const sources = {
+  ...entriesFor('sources'),
   treaty: {
     title: '을사늑약',
     institution: '한국학중앙연구원 · 한국민족문화대백과사전',
@@ -78,12 +81,5 @@ export const outsideHistory = {
     institution: '한국학중앙연구원 · 한국민족문화대백과사전',
     url: 'https://encykorea.aks.ac.kr/Article/E0015017',
     summary: '독립운동가들은 중국 상하이에 대한민국 임시정부를 세웠다. 나라의 기본 약속을 담은 임시헌장에는 국민이 주인인 나라를 만들겠다는 뜻이 담겼다.',
-  },
-  gwangju: {
-    date: '1940년 9월 17일',
-    title: '한국광복군',
-    institution: '한국학중앙연구원 · 한국민족문화대백과사전',
-    url: 'https://encykorea.aks.ac.kr/Article/E0005134',
-    summary: '대한민국 임시정부는 중국 충칭에서 한국광복군이라는 군대를 만들었다. 광복군은 중국 여러 곳에서 독립을 위해 함께할 대원들을 모았다.',
   },
 };

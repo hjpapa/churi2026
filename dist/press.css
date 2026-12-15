@@ -238,6 +238,26 @@ svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .route-node summary:focus-visible { outline: 2px solid #883e22; }
 .route-node p { white-space: pre-line; }
 .route-goal { color: #564a35; font-weight: 700; }
+.timeline .years {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0,1fr));
+  position: relative;
+  gap: 0;
+}
+.timeline .years i { display: none; }
+.timeline .years button {
+  min-height: 40px;
+  background: linear-gradient(#ae8b6170,#ae8b6170) no-repeat left center / max(0px,calc(50% - 25px)) 1px,
+    linear-gradient(#ae8b6170,#ae8b6170) no-repeat right center / max(0px,calc(50% - 25px)) 1px;
+}
+@media (max-width: 960px) {
+  .timeline .years { grid-template-columns: repeat(6,minmax(0,1fr)); }
+}
+@media (max-width: 620px) {
+  .timeline .years { flex: 1 0 100%; }
+}
+.route-era img { contain: size; }
 @media (max-width: 895px) {
   #press-game[data-mode=play] .imprint { display: none; }
   #press-game[data-mode=home] .cover { width: 52vw; margin-left: var(--edge); }

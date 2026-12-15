@@ -1,6 +1,9 @@
 // In a case, the two clues can be found in either order.
 // Each question belongs to the matching witness, including alternate witnesses.
+import { entriesFor } from './new-threads.js';
+
 const cases = {
+  ...entriesFor('missions'),
   'treaty-rumor': {
     title: '을사늑약에 모두가 찬성했을까?',
     voice: '“할머니께 뭐라고 읽어 드려요?” 아이가 신문을 꼭 쥐었어. 일본이 강요한 조약을 우리 황제도 허락했을까?',
@@ -95,6 +98,7 @@ const cases = {
 
 export const portraits = {
   1905: ['okbun', '옥분'], 1919: ['eunseo', '은서'], 1929: ['eunseo-1929', '은서'],
+  1923: ['eunseo-1929', '은서'], 1931: ['eunseo-1929', '은서'], 1936: ['eunseo-1929', '은서'],
   1942: ['dajeong', '다정'], 1945: ['dajeong-1945', '다정']
 };
 export const mission = puzzle => cases[puzzle.id];

@@ -1,14 +1,7 @@
-// Second cases set in the same year have their own illustrations.
-const plates = {
-  'march-name': '은서가 붉은 실로 작은 꽃신을 꿰매는 막례 아주머니를 지켜본다. 탁자 위 교정지에는 붉은 꺾쇠가 그려져 있다.',
-  'gwangju-voice': '재봉틀 옆에서 보람이 원고 위의 붉은 실을 짚고 순주와 함께 그 자리를 들여다본다.',
-  'language-permission': '막례 할머니가 펼친 공책에 손을 얹고, 다정은 두 손에 든 쪽지 두 장을 살펴본다.',
-  'freedom-thread': '등잔불 아래서 막례 할머니가 낡은 원고를 꿰맨 붉은 실의 한쪽 끝을 당기자 다정이 눈을 크게 뜬다.'
-};
+import { scenes, sceneAction } from './scene-actions.js';
 
-export function storyIllustration(id, fallback) {
-  if (plates[id]) return { image: './assets/story-' + id + '.webp', alt: plates[id], portrait: id };
-  return { ...fallback, wide: id };
+export function storyIllustration(id) {
+  return { image: './assets/story-' + id + '.webp', alt: scenes[id].alt, portrait: id };
 }
 
 function part(tag, className, text) {
@@ -25,13 +18,14 @@ export function renderCaseReader(board, options) {
   const spread = part('div', 'story-spread');
   const plate = part('figure', 'story-plate');
   const image = part('img', 'story-picture');
-  if (art.portrait) plate.dataset.portrait = art.portrait;
-  else plate.dataset.wide = art.wide;
+  plate.dataset.portrait = art.portrait;
   image.src = art.image;
   image.alt = art.alt;
   const caption = part('figcaption', 'story-location');
   caption.append(part('span', 'story-date', date), part('span', 'story-place', place));
-  plate.append(image, caption);
+  plate.append(image);
+  addSceneInteraction(board, plate, options);
+  plate.append(caption);
 
   const leaf = part('article', 'story-leaf');
   const top = part('header', 'story-top');
@@ -97,4 +91,99 @@ export function renderCaseReader(board, options) {
   });
   observer.observe(bottom);
   return () => observer.disconnect();
+}
+
+// A player can visit the full painting without losing the page or any pinned evidence.
+function addSceneInteraction(board, plate, { art, button, moment, date, place, sfx, onMoment }) {
+  const { actions, prompt } = scenes[art.portrait];
+  const visit = button('scene-open', 'scene-visit', open);
+  const badge = part('span', 'scene-badge');
+  const title = part('span', 'scene-badge-text');
+  const star = part('span', 'scene-star', '✦');
+  star.setAttribute('aria-hidden', 'true');
+  badge.append(star, title);
+  visit.append(badge);
+  visit.setAttribute('aria-haspopup', 'dialog');
+  function badgeText() {
+    const saved = sceneAction(art.portrait, moment);
+    title.textContent = saved ? '내 선택 · ' + saved.label : '그림 속에서 돕기';
+    visit.dataset.kept = String(Boolean(saved));
+  }
+  badgeText();
+  plate.append(visit);
+
+  function open() {
+    const room = part('dialog', 'scene-room');
+    room.setAttribute('aria-labelledby', 'scene-invitation');
+    const stage = part('div', 'scene-stage');
+    const frame = part('div', 'scene-frame');
+    const illustration = part('img', 'scene-art');
+    illustration.src = art.image;
+    illustration.alt = art.alt;
+    frame.append(illustration);
+    const desk = part('div', 'scene-desk');
+    const head = part('h3', 'scene-invitation', prompt);
+    head.tabIndex = -1;
+    head.id = 'scene-invitation';
+    const hint = part('p', 'scene-hint', '그림의 번호나 아래 행동을 눌러 봐.');
+    const controls = part('div', 'scene-options');
+    const exchange = part('div', 'scene-response');
+    exchange.setAttribute('role', 'status');
+    exchange.setAttribute('aria-live', 'polite');
+    const close = part('button', 'scene-return', '이야기로 돌아가기');
+    close.type = 'button';
+    close.addEventListener('click', () => room.close());
+    const leave = part('button', 'scene-dismiss', '×');
+    leave.type = 'button';
+    leave.setAttribute('aria-label', '그림 닫기');
+    leave.addEventListener('click', () => room.close());
+    const pairs = actions.map((action, i) => {
+      const n = String(i + 1);
+      const pin = part('button', 'scene-pin', n);
+      pin.style.left = action.x + '%';
+      pin.style.top = action.y + '%';
+      const choice = part('button', 'scene-option');
+      choice.append(part('span', 'scene-digit', n), part('span', '', action.label));
+      for (const target of [pin, choice]) {
+        target.type = 'button';
+        target.dataset.choice = String(i);
+        target.setAttribute('aria-label', n + ' · ' + action.label);
+        target.addEventListener('click', () => {
+          moment = i;
+          onMoment(i);
+          badgeText();
+          sfx(action.sound);
+          update();
+          exchange.scrollIntoView?.({ block: 'nearest' });
+        });
+      }
+      frame.append(pin);
+      controls.append(choice);
+      return [pin, choice];
+    });
+    function update() {
+      const kept = sceneAction(art.portrait, moment);
+      pairs.forEach((pair, i) => pair.forEach(b => b.setAttribute('aria-pressed', String(i === moment))));
+      if (kept) {
+        hint.textContent = '마지막에 고른 행동이 네 책에 남아.';
+        const mark = part('span', 'scene-mark', '기록');
+        mark.setAttribute('aria-hidden', 'true');
+        exchange.replaceChildren(mark, part('p', '', kept.memory));
+      } else {
+        exchange.append(part('small', '', '어느 쪽을 해도 좋아. 고른 장면은 네 책에 남아.'));
+      }
+    }
+    update();
+    desk.append(part('p', 'scene-time', date + ' · ' + place), head, hint, controls, exchange, close);
+    stage.append(frame, desk, leave);
+    room.append(stage);
+    board.append(room);
+    room.addEventListener('close', () => {
+      room.remove();
+      visit.focus({ preventScroll: true });
+    });
+    room.showModal();
+    head.focus({ preventScroll: true });
+    sfx('paper');
+  }
 }

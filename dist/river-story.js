@@ -1,10 +1,12 @@
 // The family's documents, conversations and personal memories in this story are fiction.
 // The fact fields describe the historical setting separately.
+import { withNewChapters, entriesFor } from './new-threads.js';
+
 const card = (id, title, source, first, second) => ({ id, title, source, lines: [first, second] });
 const choice = (id, text, feedback) => ({ id, text, feedback });
 const proof = (card, line) => ({ card, line });
 
-export const volumes = [
+export const classicVolumes = [
   {
     year: 1905, person: '옥분', title: '빨간 실의 맨 처음', place: '한성 · 모란인쇄소',
     fact: '1905년 11월 17일, 일본은 대한제국에 을사늑약을 강요했다. 억지로 맺게 한 조약을 늑약이라고 한다. 고종은 승인하지 않았지만 일본은 대한제국의 외교권을 빼앗았다. 외교권은 다른 나라와 직접 의논하고 약속을 맺을 권리다.',
@@ -304,6 +306,12 @@ export const volumes = [
   }
 ];
 
+// The novel now visits 1923 and 1926 before returning to the red thread from 1919.
+export const volumes = withNewChapters(classicVolumes, 'volume').map(vol => vol.year !== 1929 ? vol : {
+  ...vol,
+  opening: [vol.opening[0].replace('열 해 뒤,', '신발을 그린 지 열 해가 흘렀다.'), ...vol.opening.slice(1)]
+});
+
 export const endings = [
   {
     id: 'signed', title: '이름을 돌려주는 작은 책', choice: '허락한 사람의 이름으로 작은 책을 찍는다',
@@ -344,6 +352,7 @@ export const modernEpilogues = {
 
 // A second set of witnesses for each chapter's opening puzzle.
 export const alternateFiles = {
+  ...entriesFor('alternateFiles'),
   'treaty-rumor': {
     cards: [
       card('messenger', '신문 배달 소년', '옆 골목을 맡은 형의 말', '바람에 신문이 훌훌 날아가서 몇 장은 돌담 밑까지 쫓아갔어.', '황제께서는 끝내 조약에 동의하지 않으셨다고 들었어.'),

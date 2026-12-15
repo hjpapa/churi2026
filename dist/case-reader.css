@@ -74,11 +74,8 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 82% 25%;
+  object-position: 50% 37%;
 }
-.story-plate[data-wide=annex-dates] .story-picture { object-position: 70% 30%; }
-.story-plate[data-wide=gwangju-scope] .story-picture { object-position: 71% 45%; }
-.story-plate[data-portrait] .story-picture { object-position: 50% 44%; }
 .story-plate::after {
   content: "";
   position: absolute;
@@ -236,6 +233,9 @@
   .story-plate { height: clamp(128px,max(32vw,24svh),330px); }
   .story-plate[data-portrait] { height: clamp(155px,max(43vw,28svh),394px); }
   .story-plate[data-portrait=gwangju-voice] .story-picture { object-position: 50% 48%; }
+  .story-plate[data-portrait=children] .story-picture,
+  .story-plate[data-portrait=june] .story-picture,
+  .story-plate[data-portrait=freedom-wait] .story-picture { object-position: 50% 24%; }
   .story-plate::after { background: linear-gradient(0deg,#091727dc,transparent 54%); box-shadow: none; }
   .story-location { bottom: 10px; left: var(--inset); }
   .story-date,.story-place { display: inline; font-size: .94rem; }
