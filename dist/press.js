@@ -129,6 +129,13 @@ function openMap() {
 
 function status(info) {
   const year=info.year;
+  const toggle=el('story-btn');
+  toggle.hidden=info.phase!=='puzzle';
+  toggle.dataset.reading=String(info.reading);
+  toggle.title=info.reading?'추리 화면으로':'사건 이야기 읽기';
+  toggle.setAttribute('aria-label',toggle.title);
+  toggle.querySelector('use').setAttribute('href', info.reading?'#cards':'#book');
+  el('story-label').textContent=info.reading?'추리 화면':'사건 이야기';
   el('chapter-hud').textContent=(info.phase==='epilogue'?'오늘 · ':'')+year+'년';
   el('found-hud').textContent=info.found+'/'+info.total;
   el('ink-hud').hidden=info.mode!=='challenge';
@@ -151,7 +158,7 @@ function start(entry='guided') {
   cleanup?.();
   audio.sfx('press');mode('play');
   const saved=riverActive();
-  cleanup=startRiver({panel,setScene:scene,sfx:key=>audio.sfx(soundNames[key]||'tap'),status,finish,exit:home,showHelp},saved?undefined:entry);
+  cleanup=startRiver({panel,storyButton:el('story-btn'),setScene:scene,sfx:key=>audio.sfx(soundNames[key]||'tap'),status,finish,exit:home,showHelp},saved?undefined:entry);
 }
 function showDialog(title, reading=false) {
   if(!library.open) previousFocus=document.activeElement;
@@ -201,7 +208,7 @@ function showHelp() {
   const body=showDialog('게임 방법');
   const guide=tag('div',undefined,'help-practice');
   const heading=tag('h3','연습 · 종이별을 찾아라');
-  const instruction=p('서로 다른 그림 카드 두 장에서 한 줄씩 골라. 두 줄이 모두 들어맞는 추리를 고르고 ‘내 추리 확인하기’를 눌러 봐. 모든 사건을 풀면 네가 고른 이야기로 책이 완성돼.');
+  const instruction=p('이야기를 읽고 ‘단서 찾기’를 눌러. 그림 카드 두 장에서 한 줄씩 골라 두 줄에 모두 맞는 추리를 확인해 봐. 위쪽 ‘사건 이야기’를 누르면 언제든 다시 읽을 수 있어.');
   const exercise=tag('div',undefined,'help-exercise');
   const feedback=tag('p',undefined,'help-feedback');
   feedback.setAttribute('role','status');

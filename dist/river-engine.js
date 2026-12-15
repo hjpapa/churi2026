@@ -7,11 +7,13 @@ import { pathEchoes } from './river-echoes.js';
 import { mission, portraits, soughtClue, clueTask, wrongLine } from './case-missions.js';
 import { conversations, conversationLines } from './river-voices.js';
 import { renderProofPrint } from './proof-print.js';
+import { renderCaseReader, storyIllustration } from './case-reader.js';
 
 const SAVE = 'river-run-v2';
 const LAST = 'river-edition-v2';
 const BOOKS = 'river-books-v3';
 const COLLECTION = 'river-collection-v2';
+const LARGE_TEXT = 'yeobaek-case-large-text';
 const EDITION = 'independence-1919-1945';
 // A saved run uses the same chapter positions as the edition in which it started.
 // Existing books also keep their page numbers, including saved bookmarks.
@@ -72,7 +74,7 @@ function newRun(entry) {
   const guided = !['free', 'story', 'challenge'].includes(entry);
   return {
     edition: EDITION, prologue: true, seed: randomSeed(), phase: guided ? 'puzzle' : 'opening', mode: entry === 'challenge' ? 'challenge' : 'story',
-    assisted: guided,
+    assisted: guided, story: guided ? { open: true, page: 0 } : null,
     ink: 3, chapter: 0, puzzle: 0, step: 'sources', card: null, pins: [], theory: null, tries: 0, lastFailed: '', hint: false,
     perspectives: guided ? ['type'] : [], files: guided ? [0] : [], powers: guided ? [null] : [], paths: [], page: -1, history: [], ending: null
   };
@@ -148,6 +150,9 @@ function loadRun() {
     run.page = -1;
   }
   if (run?.edition === EDITION) {
+    // A missing bookmark means the player was already investigating in an older edition.
+    if (run.story && (typeof run.story.open !== 'boolean' || !Number.isInteger(run.story.page) ||
+        run.story.page < 0 || run.story.page > (run.puzzle === 0 ? 1 : 0))) delete run.story;
     if (run.step === 'theories') run.card = null;
     // Recover the exact clue and page reached in the original first-case tutorial.
     if (!run.prologue && run.guided && guideSteps.includes(run.guide?.step) && run.phase === 'puzzle' &&
@@ -170,6 +175,16 @@ function attemptKey(run) {
   return JSON.stringify([run.theory, ...run.pins.map(pin => pin.card + '/' + pin.line).sort()]);
 }
 
+function isReading(run) {
+  return run.phase === 'puzzle' && run.story?.open === true;
+}
+
+function returnLabel(run) {
+  if (run.step === 'theories') return '추리로 돌아가기';
+  if (run.card) return '펼친 카드로';
+  return run.story?.revisit ? '카드로 돌아가기' : '단서 찾기';
+}
+
 function nextMove(run) {
   const { volumes } = seriesFor(run);
   if (run.phase !== 'puzzle') {
@@ -187,6 +202,10 @@ function nextMove(run) {
     return actions[run.phase];
   }
   const puzzle = packet(volumes[run.chapter].puzzles[run.puzzle], run.files[run.chapter]);
+  if (isReading(run)) {
+    if (run.puzzle === 0 && run.story.page === 0) return '첫 장면을 읽고 ‘다음 쪽’을 눌러 봐.';
+    return '이야기를 읽고 ‘' + returnLabel(run) + '’를 눌러 봐.';
+  }
   if (run.step === 'theories') {
     if (run.lastFailed === attemptKey(run)) {
       return run.theory === puzzle.solution.option
@@ -216,7 +235,9 @@ export function riverJourney() {
   const volume = volumes[run.chapter];
   const p = volume.puzzles[run.puzzle];
   let title = volume.title;
-  if (run.phase === 'puzzle') title = mission(p).title;
+  if (run.phase === 'puzzle') {
+    title = isReading(run) ? '사건 이야기 · ' + (run.puzzle === 0 && run.story.page === 0 ? volume.title : p.title) : mission(p).title;
+  }
   if (run.phase === 'aftermath') title = p.title + ' · 해결';
   if (run.phase === 'interlude') title = interludes[run.chapter].title;
   if (run.phase === 'stop') title = '잉크를 다 썼어';
@@ -507,6 +528,9 @@ export function startRiver(api, entry = 'guided') {
   let moveHead = true;
   let previousScene = '';
   let scrollTarget = '';
+  let cardScroll = 0;
+  let storyScroll = 0;
+  let stopWatchingPage;
   write(SAVE, run);
 
   const vol = () => volumes[run.chapter];
@@ -529,7 +553,8 @@ export function startRiver(api, entry = 'guided') {
 
   function save() { write(SAVE, run); }
   function resetDraft() {
-    Object.assign(run, { step: 'sources', card: null, pins: [], theory: null, tries: 0, lastFailed: '', hint: false });
+    Object.assign(run, { step: 'sources', card: null, pins: [], theory: null, tries: 0, lastFailed: '', hint: false, story: null });
+    storyScroll = cardScroll = 0;
   }
   function transition(phase, sound = 'tap') {
     run.phase = phase;
@@ -608,6 +633,8 @@ export function startRiver(api, entry = 'guided') {
         run.perspectives[run.chapter] = id;
         run.files[run.chapter] = id === 'voice' ? 1 : 0;
         run.powers[run.chapter] = null;
+        // The chapter opener was already on the page with these two choices.
+        run.story = { open: true, page: 1 };
         transition('puzzle');
       }));
     });
@@ -873,11 +900,70 @@ export function startRiver(api, entry = 'guided') {
     words.append(elem('strong', '', name + ' · ' + vol().place.split(' · ').at(-1)), elem('span', '', voice));
     briefing.append(avatar, words);
     board.append(briefing);
-    const story = elem('details', 'case-story');
-    const intro = run.puzzle === 0 ? [...chapterOpening(volumes, run.chapter, run.paths), ...p.lead] : p.lead;
-    story.append(elem('summary', '', '사건 이야기 읽기'), paragraphs('river-lead', intro));
-    if (!run.history.length) story.append(elem('small', '', '역사적 사건을 바탕으로 인쇄소 가족과 이웃의 이야기를 지었어.'));
-    board.append(story);
+  }
+
+  function storyPages() {
+    const volume = vol();
+    const p = puzzle();
+    const pages = [];
+    if (run.puzzle === 0) {
+      pages.push({ title: volume.title, body: chapterOpening(volumes, run.chapter, run.paths) });
+    }
+    pages.push({ title: p.title, body: p.lead, question: mission(p).title });
+    return pages;
+  }
+
+  function storyView(board) {
+    const p = puzzle();
+    stopWatchingPage = renderCaseReader(board, {
+      button, pages: storyPages(), page: run.story.page, number: run.history.length + 1,
+      chapter: chapterTitle(vol()), date: p.date || currentYear(run) + '년', place: vol().place,
+      art: storyIllustration(p.id, chapterArt[currentYear(run)]),
+      large: stored(LARGE_TEXT) === true, onSize: large => write(LARGE_TEXT, large),
+      onTurn: turnStory, onLeave: toggleStory, returnLabel: returnLabel(run)
+    });
+  }
+
+  function turnStory(offset) {
+    const next = run.story.page + offset;
+    if (next < 0 || next >= storyPages().length) return;
+    run.story.page = next;
+    storyScroll = 0;
+    moveHead = true;
+    save();
+    api.sfx('paper');
+    render();
+  }
+
+  // Reading is a view of the same draft, never a new deduction or a hint.
+  function toggleStory() {
+    if (!alive || run.phase !== 'puzzle') return;
+    const leaving = isReading(run);
+    if (leaving) {
+      const spread = panel.querySelector('.story-spread');
+      const leaf = panel.querySelector('.story-leaf');
+      storyScroll = spread.scrollTop || leaf.scrollTop;
+      run.story.open = false;
+    } else {
+      cardScroll = panel.scrollTop;
+      run.story = { open: true, page: run.story?.page ?? 0, revisit: true };
+    }
+    moveHead = true;
+    save();
+    api.sfx('paper');
+    render();
+    if (leaving && cardScroll) {
+      panel.scrollTop = cardScroll;
+      api.storyButton?.focus({preventScroll: true});
+    }
+  }
+
+  function readerKey(event) {
+    if (!isReading(run) || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!['ArrowLeft', 'ArrowRight', 'Escape'].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === 'Escape') toggleStory();
+    else turnStory(event.key === 'ArrowLeft' ? -1 : 1);
   }
 
   function deduction(board) {
@@ -999,6 +1085,7 @@ export function startRiver(api, entry = 'guided') {
       run.puzzle++;
       run.page = -1;
       resetDraft();
+      run.story = { open: true, page: 0 };
       transition('puzzle');
     }, 'is-primary') : control('path-next', '다음 쪽', () => turnTo(run.page + 1), 'is-primary')];
     if (run.page > 0) actions.push(control('path-prev', '앞쪽 다시 읽기', () => turnTo(run.page - 1), 'is-subtle'));
@@ -1052,8 +1139,13 @@ export function startRiver(api, entry = 'guided') {
   }
   function render() {
     if (!alive) return;
+    stopWatchingPage?.();
+    stopWatchingPage = undefined;
     actions = new Map();
     const board = elem('section', 'river-board');
+    const reading = isReading(run);
+    panel.dataset.story = String(reading);
+    if (reading) board.classList.add('story-book');
     board.dataset.phase = run.phase;
     board.dataset.step = run.step;
     let scene = puzzle().scene;
@@ -1061,10 +1153,11 @@ export function startRiver(api, entry = 'guided') {
     if (run.phase === 'interlude') scene = 'interlude-' + vol().year;
     if (scene !== previousScene) { api.setScene(scene); previousScene = scene; }
     api.status({ chapter: run.chapter + 1, puzzle: run.puzzle + 1, found: run.history.length, total, streak: streak(), mode: run.mode, ink: run.ink,
-      phase: run.phase, score: score(),
+      phase: run.phase, reading, score: score(),
       year: currentYear(run) });
     const screens = { mode, opening, puzzle: deduction, stop: checkpoint, aftermath, interlude: between, closing, choice: choices, ending: edition, epilogue };
-    screens[run.phase](board);
+    if (reading) storyView(board);
+    else screens[run.phase](board);
     const oldScroll = panel.scrollTop;
     panel.replaceChildren(board);
     if (moveHead) {
@@ -1079,6 +1172,10 @@ export function startRiver(api, entry = 'guided') {
       }
     }
 
+    if (reading && storyScroll) {
+      board.querySelector('.story-spread').scrollTop = storyScroll;
+      board.querySelector('.story-leaf').scrollTop = storyScroll;
+    }
     if (scrollTarget) board.querySelector(scrollTarget)?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
     scrollTarget = '';
   }
@@ -1090,9 +1187,14 @@ export function startRiver(api, entry = 'guided') {
   }
   function dispose() {
     alive = false;
+    stopWatchingPage?.();
     panel.removeEventListener('click', click);
+    panel.removeEventListener('keydown', readerKey);
+    api.storyButton?.removeEventListener('click', toggleStory);
   }
   panel.addEventListener('click', click);
+  panel.addEventListener('keydown', readerKey);
+  api.storyButton?.addEventListener('click', toggleStory);
   render();
   return dispose;
 }
