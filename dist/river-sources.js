@@ -1,6 +1,18 @@
 // 사건 해설에 쓰인 역사 자료. 인물의 대사와 소품의 문장은 게임을 위해 창작했다.
 // summary에는 백과사전의 설명을 쉬운 말로 옮겼고 records는 당시 문서의 디지털 사본을 가리킨다.
 export const sources = {
+  treaty: {
+    title: '을사늑약',
+    institution: '한국학중앙연구원 · 한국민족문화대백과사전',
+    url: 'https://encykorea.aks.ac.kr/Article/E0042958',
+    summary: '1905년 11월 17일 일본은 대한제국에 조약을 강요했다. 대신 다섯 명이 찬성했지만 고종은 승인하지 않았다. 일본은 다른 나라와 직접 의논하고 약속을 맺을 권리인 외교권을 빼앗았다. 억지로 맺게 한 조약을 늑약이라고 한다.'
+  },
+  annex: {
+    title: '국권 피탈과 한일병합조약',
+    institution: '한국학중앙연구원 · 한국민족문화대백과사전',
+    url: 'https://encykorea.aks.ac.kr/Article/E0061926',
+    summary: '1910년 8월 22일 이완용과 일본 통감 데라우치가 병합 조약에 서명했다. 일본은 조약을 숨겼다가 8월 29일 공포해 대한제국의 국권을 빼앗았다. 국권은 나라를 스스로 다스리는 권리다.'
+  },
   march: {
     title: '3·1운동',
     institution: '한국학중앙연구원 · 한국민족문화대백과사전',
@@ -48,6 +60,18 @@ export const sources = {
 
 // 사건의 결말과 연표에서 당시 한반도 밖의 독립운동을 함께 보여 준다.
 export const outsideHistory = {
+  treaty: {
+    date: '1905년 11월 20일', title: '시일야방성대곡',
+    institution: '한국학중앙연구원 · 한국민족문화대백과사전',
+    url: 'https://encykorea.aks.ac.kr/Article/E0032443',
+    summary: '장지연은 『황성신문』에 을사늑약을 비판하는 글을 실었다. 글 제목 「시일야방성대곡」은 이날 목 놓아 크게 운다는 뜻이다.'
+  },
+  annex: {
+    date: '1910년 12월 말', title: '압록강을 건넌 여섯 형제',
+    institution: '이회영기념관 · 우당 이회영 연보',
+    url: 'https://leehoeyeong.com/우당-이회영/',
+    summary: '이회영 여섯 형제는 독립운동을 이어 갈 터전을 찾아 가족들과 함께 얼어붙은 압록강을 건넜다. 이들이 향한 곳은 지금의 중국 동북부에 있는 서간도였다.'
+  },
   march: {
     date: '1919년 4월',
     title: '대한민국 임시정부',

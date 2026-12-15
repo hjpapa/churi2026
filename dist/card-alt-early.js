@@ -2,6 +2,18 @@ import { gwangjuAlt } from './card-alt-1929.js';
 
 export const earlyAlt = {
   ...gwangjuAlt,
+  "treaty-rumor--palace": "해 질 녘, 붉은 단풍나무 아래 경운궁 돌담을 따라 기와를 얹은 궁궐 문이 서 있다.",
+  "treaty-rumor--ministers": "궁궐 안 낮은 나무 책상에 곱게 접은 종이 다섯 장과 붓 한 자루가 나란히 놓여 있다.",
+  "treaty-rumor--tea": "얇게 썬 생강 옆에서 따뜻한 생강차 한 그릇이 김을 피운다.",
+  "treaty-rumor--ink": "접은 신문 가장자리에 검은 먹이 크게 번져 있다.",
+  "treaty-rumor--messenger": "노란 낙엽이 흩날리는 골목에서 소년이 돌돌 만 신문을 높이 들고 달려온다.",
+  "treaty-rumor--visitors": "어스름한 돌문 아래에 갓을 쓰고 짙은 두루마기를 입은 사람들이 모여 있다.",
+  "treaty-rumor--lantern": "캄캄한 밤, 대문 처마 밑에 매단 붉은 등이 환하게 빛난다.",
+  "treaty-rumor--chestnuts": "종이봉투에 가득 담긴 군밤 한 알이 쩍 벌어져 노란 속살이 보인다.",
+  "annex-dates--desk": "짙은 옷소매 아래로 한 손이 붓을 쥐고 책상 위 문서에 먹으로 획을 긋는다.",
+  "annex-dates--street": "여름 햇살 아래 한복을 입은 사람들이 길가 게시판에 붙은 알림을 읽고 있다.",
+  "annex-dates--pencil": "나무 책상 위에 장부가 펼쳐져 있고 그 옆에 짧은 빨간 색연필 한 자루가 놓여 있다.",
+  "annex-dates--swallow": "맑은 여름 하늘을 배경으로 꼬리가 두 갈래로 갈라진 제비가 처마 아래 기와 끝에 앉아 있다.",
   "march-door--paper": "파란 소매를 입은 사람이 문틈으로 파란 물이 밴 종이 묶음을 밀어 넣는다.",
   "march-door--bolt": "나무 문짝의 빗장과 쇠고리 사이에 작은 쪽지가 끼어 있다.",
   "march-door--shoe": "붉은 꽃신 한 짝 안에 노란 단추가 놓여 있고 그 옆에 연필이 있다.",

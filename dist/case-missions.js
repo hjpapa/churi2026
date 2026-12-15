@@ -1,6 +1,24 @@
 // In a case, the two clues can be found in either order.
 // Each question belongs to the matching witness, including alternate witnesses.
 const cases = {
+  'treaty-rumor': {
+    title: '을사늑약에 모두가 찬성했을까?',
+    voice: '“할머니께 뭐라고 읽어 드려요?” 아이가 신문을 꼭 쥐었어. 일본이 강요한 조약을 우리 황제도 허락했을까?',
+    clues: {
+      palace: '고종 황제가 뭐라고 대답하셨는지 찾아봐.',
+      ministers: '대신은 나라의 큰일을 맡은 관리야. 몇 명이 찬성했을까?',
+      messenger: '신문을 나르던 형은 황제의 대답을 어떻게 기억할까?',
+      visitors: '조약에 찬성한 관리는 몇 명이라고 했을까?'
+    }
+  },
+  'annex-dates': {
+    title: '22일과 29일, 하나를 지워야 할까?',
+    voice: '일본이 우리나라를 강제로 빼앗았어. 그런데 남편은 공책에 8월 22일, 나는 29일이라고 적었어. 무슨 일일까?',
+    clues: {
+      desk: '서명은 문서에 자기 이름을 쓰는 일이야. 두 사람은 언제 서명했을까?',
+      street: '거리에서 병합 소식을 들은 건 며칠이었을까?'
+    }
+  },
   'march-door': {
     title: '인쇄소는 언제 문을 잠갔을까?',
     voice: '우리 인쇄소가 처음부터 문을 잠갔다는 소문이 돌아. 만세 소리가 났을 때 문이 열려 있었는지 알아보자.',
@@ -75,7 +93,10 @@ const cases = {
   }
 };
 
-export const portraits = ['eunseo', 'eunseo-1929', 'dajeong', 'dajeong-1945'];
+export const portraits = {
+  1905: ['okbun', '옥분'], 1919: ['eunseo', '은서'], 1929: ['eunseo-1929', '은서'],
+  1942: ['dajeong', '다정'], 1945: ['dajeong-1945', '다정']
+};
 export const mission = puzzle => cases[puzzle.id];
 
 export function soughtClue(puzzle, pins) {

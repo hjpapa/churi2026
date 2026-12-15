@@ -173,6 +173,23 @@ svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:
   font-weight: 800;
 }
 .cover .primary:hover { background: #ffdd93; }
+.cover #new-play {
+  color: #fff1cd;
+  border: 1px solid #e9c892;
+  background: #1e4150ee;
+}
+.cover #new-play:hover { background: #2b5769; }
+.cover-actions:has(#new-play:not([hidden])) #archive-btn {
+  padding-inline: 9px;
+  border-color: transparent;
+  background: #08172999;
+}
+.cover-actions #archive-btn:hover { text-decoration: underline; text-underline-offset: 4px; }
+.replay-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.replay-actions .ghost { background: #f9f1de; color: #353225; }
+.replay-actions .primary { background: #873a2a; color: #fff4cf; box-shadow: none; }
+.replay-actions .primary:hover { background: #6d2719; }
+.replay-actions .ghost:hover { background: #eadbbd; }
 .cover .ghost,.tool { background: #0c1b2bd9; }
 #home-map,#map-btn {
   background: #0d2138c9;
@@ -268,6 +285,9 @@ svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:
   #map-btn { font-size: .91rem; padding: 7px 11px; }
   #press-game[data-mode=play] #river-panel { top: 88px; }
   #press-game[data-mode=home] .timeline { flex-wrap: wrap; }
+  .years { gap: 3px; }
+  .years i { width: clamp(4px,1.2vw,7px); }
+  .years button { font-size: 1rem; min-height: 38px; }
   #home-map { padding: 7px 8px; font-size: .85rem; }
   .timeline-word { letter-spacing: 0; }
   .library.is-map { padding: 13px; }
@@ -284,6 +304,8 @@ svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:
   .years { gap: 3px; }
   #press-game[data-mode=home] .imprint-word { display: none; }
   .cover-actions button { font-size: .94rem; padding-inline: 10px; }
+  .cover-actions:has(#new-play:not([hidden])) button { gap: 5px; padding-inline: 8px; }
+  #press-game[data-mode=home] .years { flex-basis: 100%; justify-content: space-between; }
 }
 @media (max-height: 740px) and (orientation: landscape) {
   #press-game[data-mode=home] .mast { min-height: 55px; }

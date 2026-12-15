@@ -51,6 +51,28 @@
 .case-words { display: grid; gap: 2px; }
 .case-words strong { font: 700 .94rem/1.45 var(--serif); color: #f4c17a; }
 .case-words span { color: #f1ecdf; line-height: 1.6; font-size: clamp(1rem,1.5vw,1.14rem); }
+.case-speech.with-scene {
+  isolation: isolate;
+  position: relative;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #102634;
+  margin: 12px 0 6px;
+  padding: 13px 37% 13px 15px;
+  min-height: clamp(112px,15vh,155px);
+}
+.case-speech.with-scene .case-avatar { flex: none; }
+.case-setting {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: 46%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 66% 41%;
+  mask-image: linear-gradient(90deg,transparent 0%,#000 48%);
+}
+.case-speech.with-scene .case-words { text-shadow: 0 1px 4px #001221; }
 .case-story { color: #dcd8cb; margin-block: 0 .5rem; }
 .case-story summary {
   width: fit-content;
@@ -216,7 +238,8 @@
 .river-board[data-phase=puzzle] .river-button.is-subtle { background: #112938; border-color: #597282; }
 .river-board[data-phase=puzzle] .river-theory { background: #1b3546; border-color: #577387; }
 .river-board[data-phase=puzzle] .river-theory[aria-pressed=true] { background: #f1d294; color: #312a21; }
-.river-board[data-phase=puzzle] .river-theory.is-muted { text-decoration: line-through; color: #acb6ba; }
+.river-board[data-phase=puzzle] .river-theory.is-muted { color: #acb6ba; }
+.river-board[data-phase=puzzle] .river-theory.is-muted .river-theory-text { text-decoration: line-through; }
 .river-board[data-phase=puzzle] .river-theory.is-muted .river-theory-detail { color: #efd585; }
 .river-board[data-phase=puzzle] .river-button.is-primary:not(:disabled) { color: #382512; background: #ffd082; }
 @media (max-width: 830px) {
@@ -227,6 +250,9 @@
   .case-pins { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
+  .case-speech.with-scene { padding: 10px; min-height: 0; background: #142d40; }
+  .case-speech.with-scene .case-avatar { width: 56px; }
+  .case-setting { width: 82%; opacity: .18; }
   #press-game[data-mode=play] #river-panel:has(.case-heading) { padding: 10px 9px 26px; }
   .river-board[data-phase=puzzle] { padding: 14px; }
   .case-steps li { font-size: .85rem; padding: 2px 2px 5px; }

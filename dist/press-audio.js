@@ -1,14 +1,17 @@
 // Original five-note phrases for the printing-room story. Rests carry the rhythm.
 const phrases = {
   title:   [[1, 62], [5, 65], [8, 67], [14, 60], [21, 57]],
+  treaty:  [[1, 62], [3, 65], [8, 60], [13, 57], [19, 62]],
+  annex:   [[1, 62], [3, 65], [9, 60], [17, 55]],
   print:   [[2, 57], [5, 62], [9, 60], [12, 55], [18, 57], [21, 62]],
   school:  [[1, 65], [4, 67], [8, 69], [15, 67], [20, 62]],
   archive: [[2, 60], [8, 57], [16, 55], [20, 60]],
   dawn:    [[1, 62], [4, 67], [7, 69], [13, 72], [18, 69], [22, 67]],
   today:   [[1, 62], [5, 65], [8, 67], [14, 69], [21, 62]]
 };
-const secondsPerStep = { title: 0.54, print: 0.47, school: 0.52, archive: 0.63, dawn: 0.6, today: 0.65 };
+const secondsPerStep = { title: 0.54, treaty: 0.52, annex: 0.64, print: 0.47, school: 0.52, archive: 0.63, dawn: 0.6, today: 0.65 };
 const interludeMusic = {
+  'interlude-1905': 'treaty',
   'interlude-1919': 'print',
   'interlude-1929': 'school',
   'interlude-1942': 'archive',

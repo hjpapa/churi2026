@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#121c1d">
-<meta name="description" content="1919년 모란인쇄소에서 오늘의 도서관까지. 기록 카드의 문장을 연결해 나만의 역사소설을 엮는 게임.">
+<meta name="description" content="1905년 모란인쇄소에서 오늘의 도서관까지. 기록 카드의 문장을 연결해 나만의 역사소설을 엮는 게임.">
 <title>여백의 사람들 · 잉크가 마르기까지</title>
 <link rel="icon" href="./assets/press-mark.svg" type="image/svg+xml">
 <link rel="preload" href="./assets/title-river.webp" as="image" fetchpriority="high">
@@ -17,6 +17,7 @@
 <body>
 <svg class="glyphs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
 <symbol id="press" viewBox="0 0 32 32"><path d="M5 5h19v3H11v5h12v4H11v4H7V8H5zm11 15h11v7H5v-3h11zm4-2v-5h5v5z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="replay" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.1 6.4M4 5v6h6"/></symbol>
 <symbol id="read" viewBox="0 0 24 24"><path d="m7 5 12 7-12 7z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-3-1-7-1-10 1zm0 0v14"/></symbol>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
@@ -40,15 +41,19 @@
 <button type="button" id="size-btn" class="tool" aria-label="전체 화면" title="전체 화면"><svg><use href="#expand"/></svg></button>
 </nav></header>
 <section class="cover" id="cover" aria-labelledby="novel-title">
-  <div class="cover-series"><i></i><span id="cover-place">1919년부터 광복까지 · 역사 추리 게임</span></div>
+  <div class="cover-series"><i></i><span id="cover-place">1905년부터 광복까지 · 역사 추리 게임</span></div>
   <h1 id="novel-title">여백의<br>사람들<span class="title-stop" aria-hidden="true"></span></h1>
   <p class="volume-name"><span></span>잉크가 마르기까지</p>
-  <div class="cover-copy"><p id="cover-question">원고에서 사라진 이름, 누가 지웠을까?</p><p id="cover-control">그림 카드에서 단서를 찾아 여덟 사건을 풀고, 은서와 다정의 책을 완성해 줘.</p></div>
-  <div class="cover-actions"><button type="button" id="begin" class="primary"><svg><use href="#read"/></svg><span>첫 사건 시작</span></button><button type="button" id="archive-btn" class="ghost"><svg><use href="#book"/></svg>기록 보관함</button></div>
+  <div class="cover-copy"><p id="cover-question">원고에서 사라진 이름, 누가 지웠을까?</p><p id="cover-control">그림 카드에서 단서 두 줄을 찾아봐. 사건 10개를 풀면 세 세대의 이야기가 한 권의 책이 돼.</p></div>
+  <div class="cover-actions">
+    <button type="button" id="begin" class="primary"><svg><use href="#read"/></svg><span>첫 사건 시작</span></button>
+    <button type="button" id="new-play" class="ghost" aria-haspopup="dialog" hidden><svg><use href="#replay"/></svg>새로 플레이</button>
+    <button type="button" id="archive-btn" class="ghost"><svg><use href="#book"/></svg>기록 보관함</button>
+  </div>
   <button type="button" id="other-start" class="cover-alternative" aria-haspopup="dialog">혼자 추리하기 · 잉크 도전</button>
 </section>
 <footer id="timeline" class="timeline"><button id="home-map" type="button" aria-haspopup="dialog">사건 지도</button><span class="timeline-word">역사 연표</span><div class="years">
-<button type="button" data-source="march">1919</button><i></i><button type="button" data-source="gwangju">1929</button><i></i><button type="button" data-source="language">1942</button><i></i><button type="button" data-source="liberation">1945</button>
+<button type="button" data-source="treaty">1905</button><i></i><button type="button" data-source="annex">1910</button><i></i><button type="button" data-source="march">1919</button><i></i><button type="button" data-source="gwangju">1929</button><i></i><button type="button" data-source="language">1942</button><i></i><button type="button" data-source="liberation">1945</button>
 </div></footer>
 <section id="river-panel" aria-label="작업대" hidden></section>
 <section id="colophon" class="colophon" aria-labelledby="colophon-title" hidden></section>

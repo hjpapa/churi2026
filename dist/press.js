@@ -9,11 +9,13 @@ const panel = el('river-panel');
 const library = el('library');
 const audio = createPressSound();
 const backgrounds = {
+  treaty: 'press-1905', annex: 'press-1910', 'interlude-1905': 'interlude-1905',
   title: 'title-river', print: 'print', school: 'school', archive: 'archive-historical', dawn: 'dawn', today: 'today', 'today-signed': 'today-signed',
   'interlude-1919': 'interlude-1919', 'interlude-1929': 'interlude-1929',
   'interlude-1942': 'interlude-1942', 'interlude-1945': 'interlude-1945'
 };
-const dates = {march:'1919년 3월 1일',gwangju:'1929년 11월 3일',language:'1942년 10월',liberation:'1945년 8월 15일'};
+const caseCount = volumes.reduce((sum, volume) => sum + volume.puzzles.length, 0);
+const dates = {treaty:'1905년 11월 17일',annex:'1910년 8월 22일·29일',march:'1919년 3월 1일',gwangju:'1929년 11월 3일',language:'1942년 10월',liberation:'1945년 8월 15일'};
 const soundNames = {tap:'tap',clue:'paper',miss:'invalid',win:'match',pulse:'press',paper:'paper',match:'match',press:'press',invalid:'invalid'};
 const editionsKey = 'yeobaek-people-endings-v1';
 let cleanup;
@@ -61,19 +63,21 @@ function home() {
   cleanup?.(); cleanup=null;
   mode('home');scene('title');
   const journey = riverJourney();
-  el('begin').querySelector('span').textContent = journey ? '이어서 플레이' : '첫 사건 시작';
+  el('begin').querySelector('span').textContent = journey ? '이어서 플레이' : riverBooks().length ? '새로 플레이' : '첫 사건 시작';
+  el('new-play').hidden = !journey;
   el('other-start').textContent = journey ? '먼저 조작 연습하기' : '혼자 추리하기 · 잉크 도전';
   el('cover-place').textContent = journey
-    ? journey.year + '년 · 사건 ' + journey.found + '/8 해결'
-    : '1919년부터 광복까지 · 역사 추리 게임';
+    ? journey.year + '년 · 사건 ' + journey.found + '/' + journey.total + ' 해결'
+    : '1905년부터 광복까지 · 역사 추리 게임';
   el('cover-question').textContent = journey?.title || '원고에서 사라진 이름, 누가 지웠을까?';
-  el('cover-control').textContent = journey?.next || '그림 카드에서 단서를 찾아 여덟 사건을 풀고, 은서와 다정의 책을 완성해 줘.';
+  el('cover-control').textContent = journey?.next || '그림 카드에서 단서 두 줄을 찾아봐. 사건 10개를 풀면 세 세대의 이야기가 한 권의 책이 돼.';
 }
 
 function openMap() {
   const journey = riverJourney();
   const notes = journey ? riverNotes() : [];
-  const total = volumes.reduce((sum, volume) => sum + volume.puzzles.length, 0);
+  const routeVolumes = journey?.volumes || volumes;
+  const total = journey?.total || caseCount;
   const body = showDialog('사건 지도');
   library.classList.add('is-map');
   const summary = tag('div', undefined, 'route-intro');
@@ -83,22 +87,22 @@ function openMap() {
   });
   const directions = tag('div');
   directions.append(tag('strong', journey ? journey.title : '사라진 이름의 비밀을 찾아라'),
-    p(journey?.next || '한 사건마다 카드 두 장에서 한 줄씩 찾아. 여덟 사건을 풀면 내 책이 완성돼.'));
+    p(journey?.next || '한 사건마다 카드 두 장에서 한 줄씩 찾아. 사건 10개를 풀면 내 책이 완성돼.'));
   summary.append(directions, go);
   body.append(summary);
   const route = tag('ol', undefined, 'case-route');
-  const backgrounds = ['print', 'school', 'archive-historical', 'dawn'];
   const found = journey?.found || 0;
   const current = journey ? journey.chapter : 0;
   const between = journey && ['interlude','aftermath','closing'].includes(journey.phase);
   let index = 0;
-  for (const [chapter, vol] of volumes.entries()) {
+  for (const [chapter, vol] of routeVolumes.entries()) {
     const era = tag('li', undefined, 'route-era');
     const illustration = tag('img');
-    illustration.src = './assets/' + backgrounds[chapter] + '.webp';
+    illustration.src = './assets/' + backgrounds[vol.puzzles[0].scene] + '.webp';
     illustration.alt = '';
     const list = tag('div');
-    list.append(tag('strong', vol.year + '년 · ' + vol.title));
+    const span = vol.year === 1905 ? '1905·1910' : vol.year;
+    list.append(tag('strong', span + '년 · ' + vol.title));
     if (current === chapter && found < total) era.setAttribute('aria-current', 'step');
     for (const puzzle of vol.puzzles) {
       const solved = index < found;
@@ -107,7 +111,7 @@ function openMap() {
       const row = tag(solved ? 'details' : 'div', undefined, 'route-node');
       row.dataset.state = solved ? 'solved' : active ? 'current' : 'future';
       const caption = tag(solved ? 'summary' : 'span');
-      caption.append(tag('b', status), tag('span', puzzle.title));
+      caption.append(tag('b', status), tag('span', (vol.year === 1905 ? (puzzle.year || vol.year) + '년 · ' : '') + puzzle.title));
       row.append(caption);
       if (solved) row.append(p(notes[index].text));
       list.append(row);
@@ -119,11 +123,12 @@ function openMap() {
   const progress = '해결한 사건 ' + found + '/' + total + ' · ' + (journey?.score || 0) + '점';
   body.append(route, tag('p', progress + (found === total ? ' · 마지막 이야기를 담아 네 책을 완성해.' :
     ' · 마지막에는 2026년의 독자에게 책이 닿아.'), 'route-goal'));
+  if (journey) body.append(button('새로 플레이','reset-link',()=>confirmReplay(openMap)));
   go.focus({preventScroll:true});
 }
 
 function status(info) {
-  const year=info.year || volumes[info.chapter-1].year;
+  const year=info.year;
   el('chapter-hud').textContent=(info.phase==='epilogue'?'오늘 · ':'')+year+'년';
   el('found-hud').textContent=info.found+'/'+info.total;
   el('ink-hud').hidden=info.mode!=='challenge';
@@ -138,8 +143,8 @@ function finish(result) {
   const area=el('colophon');
   const title=tag('h2','《여백의 사람들》 완간');title.id='colophon-title';title.tabIndex=-1;
   const actions=tag('div',undefined,'ending-actions');
-  actions.append(button('내가 엮은 소설 읽기','primary',()=>openBook(result.bookId)),button('내 책장','ghost',()=>openArchive('books')),button('표지로','ghost',home));
-  area.replaceChildren(tag('span','사건 8/8 해결 · '+result.score+'점','c-kicker'),title,p('「'+result.endingTitle+'」를 담은 한 권이 나왔다. 열두 살 은서가 그린 신발에서 오늘의 윤슬에게까지, 이번 판에서 만난 사람들의 이야기가 이어진다.'),actions);
+  actions.append(button('내가 엮은 소설 읽기','primary',()=>openBook(result.bookId)),button('내 책장','ghost',()=>openArchive('books')),button('새로 플레이','ghost',()=>start()),button('표지로','ghost',home));
+  area.replaceChildren(tag('span','사건 '+result.total+'/'+result.total+' 해결 · '+result.score+'점','c-kicker'),title,p('「'+result.endingTitle+'」를 담은 한 권이 나왔다. 열두 살 은서가 그린 신발에서 오늘의 윤슬에게까지, 이번 판에서 만난 사람들의 이야기가 이어진다.'),actions);
   title.focus({preventScroll:true});
 }
 function start(entry='guided') {
@@ -157,6 +162,22 @@ function showDialog(title, reading=false) {
   el('library-body').replaceChildren();
   if(!library.open) library.showModal();
   return el('library-body');
+}
+
+function confirmReplay(onCancel = () => library.close()) {
+  const journey = riverJourney();
+  if (!journey) { library.close(); start(); return; }
+  const body = showDialog('1905년부터 새로 시작할까?');
+  const actions = tag('div',undefined,'replay-actions');
+  const cancel = button('취소','ghost',onCancel);
+  actions.append(cancel,button('새로 플레이','primary',()=>{
+    riverReset();
+    library.close();
+    start('guided');
+  }));
+  body.append(tag('strong', journey.year + '년 · 사건 ' + journey.found + '/' + journey.total + ' 해결'),
+    p('지금 하던 판은 이어 할 수 없게 돼. 기록첩에 모은 단서와 책장에 있는 책은 그대로 남아.'),actions);
+  cancel.focus({preventScroll:true});
 }
 
 function chooseStart() {
@@ -180,7 +201,7 @@ function showHelp() {
   const body=showDialog('게임 방법');
   const guide=tag('div',undefined,'help-practice');
   const heading=tag('h3','연습 · 종이별을 찾아라');
-  const instruction=p('서로 다른 그림 카드 두 장에서 한 줄씩 골라. 두 줄이 모두 들어맞는 추리를 고르고 ‘내 추리 확인하기’를 눌러 봐. 여덟 사건을 풀면 은서와 다정의 책이 완성돼.');
+  const instruction=p('서로 다른 그림 카드 두 장에서 한 줄씩 골라. 두 줄이 모두 들어맞는 추리를 고르고 ‘내 추리 확인하기’를 눌러 봐. 모든 사건을 풀면 네가 고른 이야기로 책이 완성돼.');
   const exercise=tag('div',undefined,'help-exercise');
   const feedback=tag('p',undefined,'help-feedback');
   feedback.setAttribute('role','status');
@@ -357,23 +378,14 @@ function notesContent() {
   const nodes=[];
   const set=riverCollection();
   if(set.length) {
-    nodes.push(p('엮어 낸 기록 '+set.length+'/8. 제목을 누르면 어떤 두 문장이 만났는지 다시 읽을 수 있다.'));
+    nodes.push(p('엮어 낸 기록 '+set.length+'/'+caseCount+'. 제목을 누르면 어떤 두 문장이 만났는지 다시 읽을 수 있다.'));
     for(const n of set) {
       const row=tag('details',undefined,'notepage');
       row.append(tag('summary',n.title),p(n.text));nodes.push(row);
     }
   } else nodes.push(p('아직 빈 기록첩이다. 서로 다른 카드의 문장 두 개로 하나의 해석을 엮으면 첫 쪽이 이곳에 남는다.'));
   if(savedEndings.length) nodes.push(record('펴낸 마지막 쪽',savedEndings.map(id=>p(endings.find(e=>e.id===id).title))));
-  if(riverActive()) {
-    nodes.push(button('처음부터 새로 읽기','reset-link',()=>{
-      const body=showDialog('새 판을 펼칠까요?');
-      const actions=tag('div',undefined,'ending-actions');
-      actions.append(button('읽던 판 간직하기','ghost',()=>openArchive('notes')),button('새 판 펼치기','primary',()=>{
-        riverReset();library.close();start();
-      }));
-      body.append(p('현재 장에서 고른 문장과 잉크는 새로 시작합니다. 이미 엮은 기록과 완간한 결말은 보관함에 남습니다.'),actions);
-    }));
-  }
+  if(riverActive()) nodes.push(button('새로 플레이','reset-link',()=>confirmReplay(()=>openArchive('notes'))));
   try {
     if (localStorage.getItem('egg-run-v1') || localStorage.getItem('margin-detectives-case-history-v1')) {
       const old=tag('a','이전에 플레이한 《사라진 용의 알》 열기');old.href='./first-case.html';nodes.push(record('이전 판의 저장 기록',[old]));
@@ -383,6 +395,7 @@ function notesContent() {
 }
 function people() {
   const entries=[
+    ['okbun','옥분','1905년과 1910년','은서의 어머니. 인쇄소에 찾아온 아이의 물음에서 시작해 가족의 첫 공책을 엮는다.'],
     ['eunseo','은서','1919년, 열두 살','모란인쇄소의 딸. 뒤집힌 납 글자를 손바닥에 얹고 읽는다. 집 앞에서 들은 소리를 적기 시작한다.'],
     ['eunseo-1929','은서','1929년, 스물두 살','사촌 보람이 보낸 편지의 한마디가 마음에 걸려 광주로 향한다.'],
     ['dajeong','다정','1942년, 열두 살','은서의 딸. 어머니가 남긴 종이의 여백에서 한 번도 책에 실리지 않은 사람들의 목소리를 읽는다.'],
@@ -408,7 +421,7 @@ function openArchive(section='notes',selected) {
   }
   body.append(tabs);
   if(section==='history') {
-    body.append(p('네 장의 배경이 된 실제 사건입니다. 게임 속 가족의 말과 인쇄소 문서는 이 시대를 바탕으로 창작했습니다.'));
+    body.append(p('서장부터 광복까지, 이야기의 배경이 된 실제 사건입니다. 게임 속 가족의 말과 인쇄소 문서는 이 시대를 바탕으로 창작했습니다.'));
     for(const key of Object.keys(sources)){
       const row=tag('details',undefined,'notepage');
       row.open=selected===key;
@@ -426,6 +439,7 @@ function openArchive(section='notes',selected) {
 }
 el('map-btn').onclick=el('home-map').onclick=openMap;
 el('begin').onclick=()=>start('guided');
+el('new-play').onclick=()=>confirmReplay();
 el('other-start').onclick=chooseStart;
 el('help-btn').onclick=showHelp;
 el('home-btn').onclick=()=>{audio.sfx('paper');home();el('begin').focus()};
