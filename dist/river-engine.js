@@ -418,7 +418,10 @@ export function riverBook(id) {
   const pages = [];
   let index = 0;
   function add(year, label, title, body, art) {
-    pages.push({ year, label, title, body: [...body], ...art });
+    const page = { year, label, title, body: [...body], ...art };
+    const memory = entry.moments?.[art.portrait];
+    if (art.portrait && sceneAction(art.portrait, memory)) page.memory = memory;
+    pages.push(page);
   }
   volumes.forEach((vol, c) => {
     const art = entry.expanded ? storyIllustration(vol.puzzles[0].id) : chapterArt[vol.year];
@@ -549,6 +552,7 @@ export function startRiver(api, entry = 'guided') {
   let cardScroll = 0;
   let storyScroll = 0;
   let stopWatchingPage;
+  let lastAnimatedCase;
   write(SAVE, run);
 
   const vol = () => volumes[run.chapter];
@@ -938,11 +942,12 @@ export function startRiver(api, entry = 'guided') {
     stopWatchingPage = renderCaseReader(board, {
       button, pages: storyPages(), page: run.story.page, number: run.history.length + 1,
       chapter: chapterTitle(volumes, vol()), date: p.date || currentYear(run) + '년', place: p.place || vol().place,
-      art: storyIllustration(p.id),
+      art: storyIllustration(p.id), autoplay: lastAnimatedCase !== p.id,
       moment: run.moment, sfx: api.sfx, onMoment: index => { run.moment = index; save(); },
       large: stored(LARGE_TEXT) === true, onSize: large => write(LARGE_TEXT, large),
       onTurn: turnStory, onLeave: toggleStory, returnLabel: returnLabel(run)
     });
+    lastAnimatedCase = p.id;
   }
 
   function turnStory(offset) {

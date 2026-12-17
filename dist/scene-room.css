@@ -67,6 +67,7 @@
   box-shadow: 12px 0 32px #020d163d;
 }
 .scene-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.scene-frame .story-replay { top: 9px; left: 9px; right: auto; }
 .scene-desk { padding: 44px clamp(18px,3.2vw,46px) 30px; }
 .scene-time { margin: 0 16px 0 0; color: #f5c882; font-size: .94rem; font-weight: 650; }
 .scene-invitation { margin: 15px 0 10px; font: 700 clamp(1.36rem,2.16vw,1.85rem)/1.48 var(--serif); color: #ffedc8; }
@@ -213,8 +214,10 @@
   .scene-option { padding-block: 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .scene-visit[data-kept=false] .scene-star { animation: scene-spark 2.7s ease-in-out infinite; }
-  .scene-pin[aria-pressed=false]::before { animation: scene-signal 2.65s ease-out infinite; }
+  .scene-visit[data-kept=false] .scene-star { animation: scene-spark 2.7s ease-in-out; }
+  .scene-pin { transition: opacity .2s, transform .2s; }
+  .scene-frame.is-acting .scene-pin:not(:focus-visible) { opacity: .15; transform: translate(-50%,-50%) scale(.72); }
+  .scene-pin[aria-pressed=false]::before { animation: scene-signal 2.65s ease-out; }
   .scene-pin + .scene-pin::before { animation-delay: .45s; }
   .scene-mark { animation: scene-record .32s ease-out both; }
   .scene-room[open] { animation: scene-entry .19s ease-out both; }

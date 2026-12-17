@@ -2,6 +2,7 @@ import { startRiver, riverActive, riverCollection, riverReset, riverBooks, river
 import { volumes, endings } from './river-story.js';
 import { sources, outsideHistory } from './river-sources.js';
 import { createPressSound } from './press-audio.js';
+import { storyMotion } from './story-motion.js';
 
 const el = id => document.getElementById(id);
 const game = el('press-game');
@@ -172,7 +173,14 @@ function start(entry='guided') {
   const saved=riverActive();
   cleanup=startRiver({panel,storyButton:el('story-btn'),setScene:scene,sfx:key=>audio.sfx(soundNames[key]||key),status,finish,exit:home,showHelp},saved?undefined:entry);
 }
+let bookMotion;
+function stopBookMotion() {
+  bookMotion?.dispose();
+  bookMotion=undefined;
+}
+library.addEventListener('close',stopBookMotion);
 function showDialog(title, reading=false) {
+  stopBookMotion();
   if(!library.open) previousFocus=document.activeElement;
   library.classList.toggle('is-reading',reading);
   library.classList.remove('is-map');
@@ -359,7 +367,9 @@ function openBook(id) {
   let index=Math.min(book.pages.length,bookmarkedPage(book.id))-1;
   function render() {
     const page=book.pages[index];
+    stopBookMotion();
     illustration.src=page.image;illustration.alt=page.alt||'';
+    if(page.portrait) bookMotion=storyMotion(figure,illustration,page.portrait,{memory:page.memory});
     figure.classList.toggle('is-card',page.image.includes('/cards/'));
     section.textContent=page.year+'년 · '+page.label;
     title.textContent=page.title;
