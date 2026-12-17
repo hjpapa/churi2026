@@ -9,7 +9,6 @@ import { mission, portraits, soughtClue, clueTask, wrongLine } from './case-miss
 import { conversations, conversationLines } from './river-voices.js';
 import { renderProofPrint } from './proof-print.js';
 import { renderCaseReader, storyIllustration } from './case-reader.js';
-import { playFilm } from './film.js';
 import { sceneAction } from './scene-actions.js';
 
 const SAVE = 'river-run-v2';
@@ -540,8 +539,7 @@ function sourceBlock(vol) {
 
 export function startRiver(api, entry = 'guided') {
   const panel = api.panel;
-  const savedRun = loadRun();
-  const run = savedRun || newRun(entry);
+  const run = loadRun() || newRun(entry);
   const { volumes, interludes, total } = seriesFor(run);
   let alive = true;
   let message = '';
@@ -554,8 +552,7 @@ export function startRiver(api, entry = 'guided') {
   let cardScroll = 0;
   let storyScroll = 0;
   let stopWatchingPage;
-  let pendingFilm = !savedRun && isReading(run);
-  let closeFilm;
+  let lastAnimatedCase;
   write(SAVE, run);
 
   const vol = () => volumes[run.chapter];
@@ -583,7 +580,6 @@ export function startRiver(api, entry = 'guided') {
     storyScroll = cardScroll = 0;
   }
   function transition(phase, sound = 'tap') {
-    pendingFilm = phase === 'puzzle' && run.phase !== 'puzzle' && run.story?.open;
     run.phase = phase;
     message = '';
     focusKey = '';
@@ -941,20 +937,17 @@ export function startRiver(api, entry = 'guided') {
     return pages;
   }
 
-  function screenFilm(auto=false) {
-    closeFilm=playFilm({ id:puzzle().id, auto, sfx:api.sfx, volume:api.volume,
-      onClues:toggleStory, returnLabel:returnLabel(run) });
-  }
   function storyView(board) {
     const p = puzzle();
     stopWatchingPage = renderCaseReader(board, {
       button, pages: storyPages(), page: run.story.page, number: run.history.length + 1,
       chapter: chapterTitle(volumes, vol()), date: p.date || currentYear(run) + '년', place: p.place || vol().place,
-      art: storyIllustration(p.id), onFilm:() => screenFilm(),
+      art: storyIllustration(p.id), autoplay: lastAnimatedCase !== p.id,
       moment: run.moment, sfx: api.sfx, onMoment: index => { run.moment = index; save(); },
       large: stored(LARGE_TEXT) === true, onSize: large => write(LARGE_TEXT, large),
       onTurn: turnStory, onLeave: toggleStory, returnLabel: returnLabel(run)
     });
+    lastAnimatedCase = p.id;
   }
 
   function turnStory(offset) {
@@ -1178,8 +1171,6 @@ export function startRiver(api, entry = 'guided') {
   }
   function render() {
     if (!alive) return;
-    closeFilm?.();
-    closeFilm = undefined;
     stopWatchingPage?.();
     stopWatchingPage = undefined;
     actions = new Map();
@@ -1219,8 +1210,6 @@ export function startRiver(api, entry = 'guided') {
     }
     if (scrollTarget) board.querySelector(scrollTarget)?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
     scrollTarget = '';
-    if (reading && pendingFilm) screenFilm(true);
-    pendingFilm=false;
   }
   function click(event) {
     const target = event.target.closest?.('button[data-river-action]');
@@ -1230,7 +1219,6 @@ export function startRiver(api, entry = 'guided') {
   }
   function dispose() {
     alive = false;
-    closeFilm?.();
     stopWatchingPage?.();
     panel.removeEventListener('click', click);
     panel.removeEventListener('keydown', readerKey);
