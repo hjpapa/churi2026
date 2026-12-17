@@ -68,51 +68,13 @@
   background: #263638;
   overflow: hidden;
 }
-.story-picture, .story-film {
+.story-picture {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: 50% 37%;
-}
-.story-film { pointer-events: none; }
-.book-illustration .story-film { object-position: 50% 32%; }
-.story-replay {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  width: 7.1rem;
-  min-height: 43px;
-  font: 650 .92rem/1.3 var(--ui);
-  color: #fff1cd;
-  border: 1px solid #f8d69fba;
-  border-radius: 24px;
-  box-shadow: 0 2px 8px #1e10065c;
-  background: #14242be8;
-}
-.story-replay:hover { background: #204552; }
-.story-replay::before {
-  content: "";
-  width: 15px;
-  height: 15px;
-  background: currentColor;
-  clip-path: polygon(14% 0, 100% 50%, 14% 100%);
-}
-.is-playing > .story-replay::before { clip-path: inset(11% round 1px); }
-.story-plate:has(.story-replay) .scene-badge { max-width: calc(100% - 7.1rem - 46px); }
-@media (min-width: 541px) and (max-width: 880px) and (orientation: landscape) {
-  .story-plate .story-replay { width: 43px; font-size: 0; gap: 0; }
-  .story-plate:has(.story-replay) .scene-badge { top: 10px; left: 10px; max-width: calc(100% - 69px); font-size: .9rem; padding: 5px 10px; }
-  .scene-badge .scene-star { display: none; }
-}
-@media (max-width: 900px) {
-  .story-replay { top: 10px; right: 10px; min-height: 39px; width: 6.5rem; font-size: .89rem; }
 }
 .story-plate::after {
   content: "";
@@ -270,11 +232,10 @@
   .story-spread { display: block; overflow: auto; overscroll-behavior: contain; }
   .story-plate { height: clamp(128px,max(32vw,24svh),330px); }
   .story-plate[data-portrait] { height: clamp(155px,max(43vw,28svh),394px); }
-  .story-plate:has(.story-replay) .scene-badge { max-width: 47%; }
-  .story-plate[data-portrait=gwangju-voice] :is(.story-picture,.story-film) { object-position: 50% 48%; }
-  .story-plate[data-portrait=children] :is(.story-picture,.story-film),
-  .story-plate[data-portrait=june] :is(.story-picture,.story-film),
-  .story-plate[data-portrait=freedom-wait] :is(.story-picture,.story-film) { object-position: 50% 24%; }
+  .story-plate[data-portrait=gwangju-voice] .story-picture { object-position: 50% 48%; }
+  .story-plate[data-portrait=children] .story-picture,
+  .story-plate[data-portrait=june] .story-picture,
+  .story-plate[data-portrait=freedom-wait] .story-picture { object-position: 50% 24%; }
   .story-plate::after { background: linear-gradient(0deg,#091727dc,transparent 54%); box-shadow: none; }
   .story-location { bottom: 10px; left: var(--inset); }
   .story-date,.story-place { display: inline; font-size: .94rem; }
@@ -299,8 +260,4 @@
   .story-turns { padding-inline: 7px; gap: 4px; }
   .story-turns button { font-size: .89rem; padding-inline: 6px; }
   .story-turns .story-position { padding-inline: 0; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .story-prose { animation: read-in .22s ease-out both; }
-  @keyframes read-in { from { opacity: .4; transform: translateY(6px); } }
 }

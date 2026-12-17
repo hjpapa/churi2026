@@ -5,7 +5,7 @@ import { volumes, classicVolumes, alternateFiles } from '../dist/river-story.js'
 import { interludes } from '../dist/between-chapters.js';
 import { pathEchoes } from '../dist/river-echoes.js';
 import { sources } from '../dist/river-sources.js';
-import { mission, portraits } from '../dist/case-missions.js';
+import { mission, portraitAlbum, portraits } from '../dist/case-missions.js';
 import { conversations } from '../dist/river-voices.js';
 import { storyIllustration } from '../dist/case-reader.js';
 import { sceneAction, scenes } from '../dist/scene-actions.js';
@@ -15,6 +15,16 @@ import { entriesFor } from '../dist/new-threads.js';
 
 const years = [1905, 1910, 1919, 1919, 1923, 1926, 1929, 1929, 1931, 1933, 1936, 1940, 1942, 1942, 1945, 1945];
 assert.deepEqual(volumes.flatMap(v => v.puzzles.map(p => p.year ?? v.year)), years);
+assert.deepEqual(portraitAlbum.flatMap(person => person.years), [...new Set(years)]);
+assert.deepEqual(years.map(year => portraits[year].file), [
+  'okbun', 'okbun', 'eunseo', 'eunseo', 'eunseo-1923', 'eunseo-1923',
+  'eunseo-1929', 'eunseo-1929', 'eunseo-1929', 'eunseo-1929',
+  'eunseo-1936', 'eunseo-1936', 'dajeong', 'dajeong', 'dajeong-1945', 'dajeong-1945'
+]);
+for (const person of portraitAlbum) {
+  assert(person.name && person.label && person.bio);
+  assert(statSync(new URL('../dist/assets/' + person.file + '.webp', import.meta.url)).size > 0);
+}
 assert.deepEqual(classicVolumes.map(v => v.year), [1905, 1919, 1929, 1942, 1945]);
 assert.deepEqual(volumes.map(v => v.year), interludes.map(i => i.year));
 const alt = { ...earlyAlt, ...lateAlt, ...entriesFor('alt') };
@@ -28,7 +38,6 @@ function checkImage({ image, alt }) {
 for (const [index, v] of volumes.entries()) {
   const interlude = interludes[index];
   checkImage(interlude);
-  assert(portraits[v.year]);
   assert.equal(interlude.paths.length, 2);
   for (const path of interlude.paths) {
     assert.equal(path.pages.length, 2);
@@ -37,6 +46,7 @@ for (const [index, v] of volumes.entries()) {
   assert.equal(v.puzzles.length, 2);
   for (const [n, base] of v.puzzles.entries()) {
     const { id } = base;
+    assert(v.person.includes(portraits[base.year ?? v.year].name), id);
     assert(!cases.has(id), id);
     cases.add(id);
     checkImage(storyIllustration(id));

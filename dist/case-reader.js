@@ -1,5 +1,4 @@
 import { scenes, sceneAction } from './scene-actions.js';
-import { storyMotion } from './story-motion.js';
 
 export function storyIllustration(id) {
   return { image: './assets/story-' + id + '.webp', alt: scenes[id].alt, portrait: id };
@@ -25,8 +24,7 @@ export function renderCaseReader(board, options) {
   const caption = part('figcaption', 'story-location');
   caption.append(part('span', 'story-date', date), part('span', 'story-place', place));
   plate.append(image);
-  const motion = storyMotion(plate, image, art.portrait, { autoplay: options.autoplay });
-  const closeScene = addSceneInteraction(board, plate, options, motion);
+  addSceneInteraction(board, plate, options);
   plate.append(caption);
 
   const leaf = part('article', 'story-leaf');
@@ -83,27 +81,20 @@ export function renderCaseReader(board, options) {
   spread.append(plate, leaf);
   board.append(spread, turns);
 
-  let observer;
-  function dispose() {
-    observer?.disconnect();
-    closeScene();
-    motion?.dispose();
-  }
-  if (typeof IntersectionObserver === 'undefined') return dispose;
+  if (typeof IntersectionObserver === 'undefined') return;
   const bottom = part('div', 'story-bottom');
   leaf.append(bottom);
-  observer = new IntersectionObserver(entries => {
+  const observer = new IntersectionObserver(entries => {
     const atEnd = entries.at(-1).isIntersecting;
     if (atEnd && document.activeElement === progress) forward.focus({ preventScroll: true });
     progress.disabled = atEnd;
   });
   observer.observe(bottom);
-  return dispose;
+  return () => observer.disconnect();
 }
 
 // A player can visit the full painting without losing the page or any pinned evidence.
-function addSceneInteraction(board, plate, { art, button, moment, date, place, sfx, onMoment }, motion) {
-  let roomMotion;
+function addSceneInteraction(board, plate, { art, button, moment, date, place, sfx, onMoment }) {
   const { actions, prompt } = scenes[art.portrait];
   const visit = button('scene-open', 'scene-visit', open);
   const badge = part('span', 'scene-badge');
@@ -120,10 +111,8 @@ function addSceneInteraction(board, plate, { art, button, moment, date, place, s
   }
   badgeText();
   plate.append(visit);
-  return () => roomMotion?.dispose();
 
   function open() {
-    motion?.stop();
     const room = part('dialog', 'scene-room');
     room.setAttribute('aria-labelledby', 'scene-invitation');
     const stage = part('div', 'scene-stage');
@@ -132,8 +121,6 @@ function addSceneInteraction(board, plate, { art, button, moment, date, place, s
     illustration.src = art.image;
     illustration.alt = art.alt;
     frame.append(illustration);
-    const scene = storyMotion(frame, illustration, art.portrait, { full: true, autoplay: false });
-    roomMotion = scene;
     const desk = part('div', 'scene-desk');
     const head = part('h3', 'scene-invitation', prompt);
     head.tabIndex = -1;
@@ -167,7 +154,6 @@ function addSceneInteraction(board, plate, { art, button, moment, date, place, s
           badgeText();
           sfx(action.sound);
           update();
-          scene?.play(i);
           exchange.scrollIntoView?.({ block: 'nearest' });
         });
       }
@@ -193,8 +179,6 @@ function addSceneInteraction(board, plate, { art, button, moment, date, place, s
     room.append(stage);
     board.append(room);
     room.addEventListener('close', () => {
-      scene?.dispose();
-      roomMotion = undefined;
       room.remove();
       visit.focus({ preventScroll: true });
     });

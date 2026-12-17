@@ -96,11 +96,45 @@ const cases = {
   }
 };
 
-export const portraits = {
-  1905: ['okbun', '옥분'], 1919: ['eunseo', '은서'], 1929: ['eunseo-1929', '은서'],
-  1923: ['eunseo-1929', '은서'], 1931: ['eunseo-1929', '은서'], 1936: ['eunseo-1929', '은서'],
-  1942: ['dajeong', '다정'], 1945: ['dajeong-1945', '다정']
-};
+// The album and the speaker at the card table share one portrait per life stage.
+// A chapter can span two years. Use the date of the case, even in older saves.
+export const portraitAlbum = [
+  {
+    file: 'okbun', name: '옥분', years: [1905, 1910], label: '1905년과 1910년',
+    bio: '은서의 어머니. 인쇄소에 찾아온 아이의 물음에서 시작해 가족의 첫 공책을 엮는다.'
+  },
+  {
+    file: 'eunseo', name: '은서', years: [1919], label: '1919년, 열두 살',
+    bio: '모란인쇄소의 딸. 뒤집힌 납 글자를 손바닥에 얹고 읽는다. 집 앞에서 들은 소리를 적기 시작한다.'
+  },
+  {
+    file: 'eunseo-1923', name: '은서', years: [1923, 1926], label: '1923년, 열여섯 살',
+    bio: '빨간 댕기를 맨 은서가 노란 저고리를 입은 복이와 나란히 선다. 오늘은 둘이서 골목 아이들에게 토끼 이야기를 읽어 주는 날이다.'
+  },
+  {
+    file: 'eunseo-1929', name: '은서', years: [1929, 1931, 1933], label: '1929년, 스물두 살',
+    bio: '머리를 틀어 올려 비녀를 꽂은 은서. 사촌 보람이 보낸 편지의 한마디가 마음에 걸려 광주로 향한다.'
+  },
+  {
+    file: 'eunseo-1936', name: '은서', years: [1936, 1940], label: '1936년, 스물아홉 살',
+    bio: '이제는 여섯 살 다정의 엄마가 되었다. 어제의 자기보다 빨리 달리고 싶다는 딸과 신문 속 마라톤 선수를 들여다본다.'
+  },
+  {
+    file: 'dajeong', name: '다정', years: [1942], label: '1942년, 열두 살',
+    bio: '은서의 딸. 어머니가 남긴 종이의 여백에서 한 번도 책에 실리지 않은 사람들의 목소리를 읽는다.'
+  },
+  {
+    file: 'dajeong-1945', name: '다정', years: [1945], label: '1945년, 열다섯 살',
+    bio: '광복을 맞은 날, 막례 할머니와 함께 의자를 문 앞으로 옮긴다.'
+  },
+  {
+    file: 'makrye-1945', name: '한막례', years: [], label: '1945년',
+    bio: '열두 살 은서가 만났던 종이 장수 막례 아주머니다. 세월이 흘러 머리가 하얗게 센 지금은 은서의 딸 다정과 공책을 펼친다.'
+  }
+];
+export const portraits = Object.fromEntries(portraitAlbum.flatMap(person =>
+  person.years.map(year => [year, person])
+));
 export const mission = puzzle => cases[puzzle.id];
 
 export function soughtClue(puzzle, pins) {

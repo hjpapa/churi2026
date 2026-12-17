@@ -2,7 +2,7 @@ import { startRiver, riverActive, riverCollection, riverReset, riverBooks, river
 import { volumes, endings } from './river-story.js';
 import { sources, outsideHistory } from './river-sources.js';
 import { createPressSound } from './press-audio.js';
-import { storyMotion } from './story-motion.js';
+import { portraitAlbum } from './case-missions.js';
 
 const el = id => document.getElementById(id);
 const game = el('press-game');
@@ -59,7 +59,6 @@ function scene(key) {
   game.dataset.scene=key;
   const layer=game.querySelector('.backdrop');
   layer.style.backgroundImage='url("./assets/'+backgrounds[key]+'.webp")';
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches && layer.animate) layer.animate([{opacity:.6},{opacity:1}],{duration:350});
 }
 function mode(value) {
   game.dataset.mode=value;
@@ -173,14 +172,7 @@ function start(entry='guided') {
   const saved=riverActive();
   cleanup=startRiver({panel,storyButton:el('story-btn'),setScene:scene,sfx:key=>audio.sfx(soundNames[key]||key),status,finish,exit:home,showHelp},saved?undefined:entry);
 }
-let bookMotion;
-function stopBookMotion() {
-  bookMotion?.dispose();
-  bookMotion=undefined;
-}
-library.addEventListener('close',stopBookMotion);
 function showDialog(title, reading=false) {
-  stopBookMotion();
   if(!library.open) previousFocus=document.activeElement;
   library.classList.toggle('is-reading',reading);
   library.classList.remove('is-map');
@@ -229,7 +221,7 @@ function showHelp() {
   const guide=tag('div',undefined,'help-practice');
   const heading=tag('h3','연습 · 종이별을 찾아라');
   const instruction=p('이야기를 읽고 ‘단서 찾기’를 눌러. 그림 카드 두 장에서 한 줄씩 골라 두 줄에 모두 맞는 추리를 확인해 봐. 위쪽 ‘사건 이야기’를 누르면 언제든 다시 읽을 수 있어.');
-  const playScene=p('그림을 누르면 인물을 도울 수 있어. 반짝이는 번호를 누르거나 행동을 골라 봐. 마지막에 고른 행동이 네 책에 남아. 바로 추리를 시작해도 돼.');
+  const playScene=p('그림을 누르면 인물을 도울 수 있어. 그림 위의 번호를 누르거나 행동을 골라 봐. 마지막에 고른 행동이 네 책에 남아. 바로 추리를 시작해도 돼.');
   const exercise=tag('div',undefined,'help-exercise');
   const feedback=tag('p',undefined,'help-feedback');
   feedback.setAttribute('role','status');
@@ -367,9 +359,7 @@ function openBook(id) {
   let index=Math.min(book.pages.length,bookmarkedPage(book.id))-1;
   function render() {
     const page=book.pages[index];
-    stopBookMotion();
     illustration.src=page.image;illustration.alt=page.alt||'';
-    if(page.portrait) bookMotion=storyMotion(figure,illustration,page.portrait,{memory:page.memory});
     figure.classList.toggle('is-card',page.image.includes('/cards/'));
     section.textContent=page.year+'년 · '+page.label;
     title.textContent=page.title;
@@ -424,18 +414,11 @@ function notesContent() {
   return nodes;
 }
 function people() {
-  const entries=[
-    ['okbun','옥분','1905년과 1910년','은서의 어머니. 인쇄소에 찾아온 아이의 물음에서 시작해 가족의 첫 공책을 엮는다.'],
-    ['eunseo','은서','1919년, 열두 살','모란인쇄소의 딸. 뒤집힌 납 글자를 손바닥에 얹고 읽는다. 집 앞에서 들은 소리를 적기 시작한다.'],
-    ['eunseo-1929','은서','1929년, 스물두 살','사촌 보람이 보낸 편지의 한마디가 마음에 걸려 광주로 향한다.'],
-    ['dajeong','다정','1942년, 열두 살','은서의 딸. 어머니가 남긴 종이의 여백에서 한 번도 책에 실리지 않은 사람들의 목소리를 읽는다.'],
-    ['dajeong-1945','다정','1945년, 열다섯 살','광복을 맞은 날, 막례 할머니와 함께 의자를 문 앞으로 옮긴다.']
-  ];
   const nodes=[p('모란인쇄소와 인물들은 창작입니다. 인물이 사는 시대의 실제 사건은 역사 연표에서 확인할 수 있습니다.')];
-  for(const [file,name,year,bio] of entries){
+  for(const {file,name,label,bio} of portraitAlbum){
     const item=tag('article',undefined,'person');
     const picture=document.createElement('img');picture.src='./assets/'+file+'.webp';picture.alt='';picture.width=80;picture.height=95;
-    const text=tag('div');text.append(tag('strong',name+' · '+year),p(bio));item.append(picture,text);nodes.push(item);
+    const text=tag('div');text.append(tag('strong',name+' · '+label),p(bio));item.append(picture,text);nodes.push(item);
   }
   nodes.push(record('인쇄소에서 쓰는 말',[p('활자는 글씨를 볼록하게 새긴 작은 금속 조각이다. 조판공은 활자를 한 줄씩 짠다. 교정쇄는 잘못된 곳을 고치려고 책을 내기 전에 먼저 찍어 본 종이다.')]));
   return nodes;

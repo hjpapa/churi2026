@@ -286,13 +286,6 @@
   .proof-print { padding: 11px; }
   .proof-frame strong { font-family: var(--rt-body); }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .proof-print { animation: paper-settle .23s ease-out; }
-  @keyframes paper-settle {
-    from { transform: translateY(-5px); opacity: .72; }
-    to { transform: translateY(0); opacity: 1; }
-  }
-}
 
 .case-talk {
   margin: 1rem 0;
