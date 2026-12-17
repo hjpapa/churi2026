@@ -79,7 +79,7 @@ export function storyMotion(host, image, id, { autoplay = true, memory = null, f
     host.classList.toggle('is-playing', active);
     if (full) host.classList.toggle('is-acting', active && choice !== null);
     layer.hidden = !active;
-    button.textContent = active ? '멈추기' : full ? '장면 보기' : '다시 보기';
+    button.textContent = active ? '멈추기' : full ? '그림 효과' : '다시 보기';
     button.setAttribute('aria-label', '그림 애니메이션 ' + button.textContent);
   }
   function stop() {

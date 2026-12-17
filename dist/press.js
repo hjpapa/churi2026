@@ -3,12 +3,14 @@ import { volumes, endings } from './river-story.js';
 import { sources, outsideHistory } from './river-sources.js';
 import { createPressSound } from './press-audio.js';
 import { storyMotion } from './story-motion.js';
+import { playFilm } from './film.js';
 
 const el = id => document.getElementById(id);
 const game = el('press-game');
 const panel = el('river-panel');
 const library = el('library');
 const audio = createPressSound();
+const filmVolume = {enabled:audio.getEnabled, toggle:()=>{audio.setEnabled(!audio.getEnabled());updateSound();}};
 const backgrounds = {
   treaty: 'press-1905', annex: 'press-1910', 'interlude-1905': 'interlude-1905',
   title: 'title-river', print: 'print', school: 'school', archive: 'archive-historical', dawn: 'dawn', today: 'today', 'today-signed': 'today-signed',
@@ -171,7 +173,7 @@ function start(entry='guided') {
   cleanup?.();
   audio.sfx('press');mode('play');
   const saved=riverActive();
-  cleanup=startRiver({panel,storyButton:el('story-btn'),setScene:scene,sfx:key=>audio.sfx(soundNames[key]||key),status,finish,exit:home,showHelp},saved?undefined:entry);
+  cleanup=startRiver({panel,storyButton:el('story-btn'),setScene:scene,sfx:key=>audio.sfx(soundNames[key]||key),volume:filmVolume,status,finish,exit:home,showHelp},saved?undefined:entry);
 }
 let bookMotion;
 function stopBookMotion() {
@@ -470,6 +472,7 @@ function openArchive(section='notes',selected) {
 }
 el('map-btn').onclick=el('home-map').onclick=openMap;
 el('begin').onclick=()=>start('guided');
+el('cinema-btn').onclick=()=>playFilm({sfx:audio.sfx,volume:filmVolume});
 el('new-play').onclick=()=>confirmReplay();
 el('other-start').onclick=chooseStart;
 el('help-btn').onclick=showHelp;

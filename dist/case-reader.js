@@ -25,8 +25,11 @@ export function renderCaseReader(board, options) {
   const caption = part('figcaption', 'story-location');
   caption.append(part('span', 'story-date', date), part('span', 'story-place', place));
   plate.append(image);
-  const motion = storyMotion(plate, image, art.portrait, { autoplay: options.autoplay });
-  const closeScene = addSceneInteraction(board, plate, options, motion);
+  const watch = button('case-film', 'story-replay', options.onFilm, '애니메이션');
+  watch.setAttribute('aria-haspopup', 'dialog');
+  watch.setAttribute('aria-label', '사건 애니메이션 보기');
+  plate.append(watch);
+  const closeScene = addSceneInteraction(board, plate, options);
   plate.append(caption);
 
   const leaf = part('article', 'story-leaf');
@@ -87,7 +90,6 @@ export function renderCaseReader(board, options) {
   function dispose() {
     observer?.disconnect();
     closeScene();
-    motion?.dispose();
   }
   if (typeof IntersectionObserver === 'undefined') return dispose;
   const bottom = part('div', 'story-bottom');
@@ -102,7 +104,7 @@ export function renderCaseReader(board, options) {
 }
 
 // A player can visit the full painting without losing the page or any pinned evidence.
-function addSceneInteraction(board, plate, { art, button, moment, date, place, sfx, onMoment }, motion) {
+function addSceneInteraction(board, plate, { art, button, moment, date, place, sfx, onMoment }) {
   let roomMotion;
   const { actions, prompt } = scenes[art.portrait];
   const visit = button('scene-open', 'scene-visit', open);
@@ -123,7 +125,6 @@ function addSceneInteraction(board, plate, { art, button, moment, date, place, s
   return () => roomMotion?.dispose();
 
   function open() {
-    motion?.stop();
     const room = part('dialog', 'scene-room');
     room.setAttribute('aria-labelledby', 'scene-invitation');
     const stage = part('div', 'scene-stage');
