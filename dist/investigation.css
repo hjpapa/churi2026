@@ -213,6 +213,32 @@
   line-height: 1.57;
 }
 .case-pin:hover { border-color: #ecd6a7; }
+.case-pin.needs-review {
+  border-color: #f3b56f;
+  background: #442e28;
+  box-shadow: inset 4px 0 #ffbb78;
+}
+.case-pin.needs-review .pin-copy strong, .case-pin.needs-review .pin-change { color: #ffd39d; }
+.case-pin.needs-review .pin-change { font-weight: 750; white-space: nowrap; }
+.last-deduction {
+  margin-block: 1rem;
+  padding: clamp(14px,2.2vw,24px);
+  border: 1px solid #c7a16b;
+  border-left: 5px solid #91382e;
+  background: #fcf1d8;
+  color: #38291b;
+  border-radius: 4px;
+}
+.last-deduction strong { color: #8b3927; }
+.last-deduction p { margin: .55rem 0; line-height: 1.65; }
+.last-deduction .missed-line { font-family: StorySerif,var(--ui); }
+.last-deduction .last-reason {
+  padding-top: .7rem;
+  border-top: 1px dashed #b69b74;
+  margin-bottom: 0;
+  color: #234d47;
+  font-weight: 700;
+}
 .pin-art { width: clamp(66px,7vw,94px); aspect-ratio: 3/2; border-radius: 3px; }
 .pin-copy { display: grid; gap: 3px; flex: 1; }
 .pin-copy strong { font-size: .9rem; color: #93e0ca; }

@@ -6,6 +6,7 @@ export const LAST = 'river-edition-v2';
 export const BOOKS = 'river-books-v3';
 export const COLLECTION = 'river-collection-v2';
 export const LARGE_TEXT = 'yeobaek-case-large-text';
+export const inkRule = '단서나 추리가 틀리면 잉크가 한 방울 줄어. 같은 조합으로 다시 틀려도 더 줄지는 않아. 세 방울을 다 쓰면 이번 장을 처음부터 다시 시작해.';
 export const EDITION = 'independence-1919-1945';
 // A saved run uses the same chapter positions as the edition in which it started.
 // Existing books also keep their page numbers, including saved bookmarks.

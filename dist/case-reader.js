@@ -1,8 +1,85 @@
 import { elem as part } from './elements.js';
 import { scenes, sceneAction } from './scene-actions.js';
+import { wordsFor } from './story-words.js';
 
 export function storyIllustration(id) {
   return { image: './assets/story-' + id + '.webp', alt: scenes[id].alt, portrait: id };
+}
+
+// Mobile pages scroll with the picture. Wide pages scroll inside the text column.
+export function readingPosition(panel) {
+  const spread = panel.querySelector('.story-spread');
+  const leaf = panel.querySelector('.story-leaf');
+  const area = spread.clientHeight || spread.scrollTop ? spread : leaf;
+  const top = Math.max(0, Math.round(area.scrollTop));
+  return { top, range: Math.max(0, area.scrollHeight - area.clientHeight) || 0 };
+}
+
+export function restorePosition(board, position) {
+  if (!Number.isFinite(position?.top) || position.top <= 0) return;
+  const spread = board.querySelector('.story-spread');
+  const leaf = board.querySelector('.story-leaf');
+  const area = spread.clientHeight ? spread : leaf;
+  const range = area.scrollHeight - area.clientHeight;
+  const changed = range > 0 && position.range > 0 && Math.abs(range - position.range) > 24;
+  const top = changed ? Math.round(range * position.top / position.range) : position.top;
+  // The inactive scrollport has no scrollable content.
+  spread.scrollTop = top;
+  leaf.scrollTop = top;
+}
+
+function openWord(board, trigger, meaning, sfx) {
+  const note = part('dialog', 'word-note');
+  const title = part('h3', '', trigger.textContent);
+  title.id = 'word-note-title';
+  const body = part('p', '', meaning);
+  body.id = 'word-note-meaning';
+  note.setAttribute('aria-labelledby', title.id);
+  note.setAttribute('aria-describedby', body.id);
+  const close = part('button', '', '이어서 읽기');
+  close.type = 'button';
+  close.addEventListener('click', () => note.close());
+  note.append(part('span', '', '모란인쇄소 · 말수첩'), title, body, close);
+  board.append(note);
+  note.addEventListener('click', event => {
+    if (event.target !== note) return;
+    const box = note.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) note.close();
+  });
+  note.addEventListener('close', () => {
+    note.remove();
+    trigger.focus({ preventScroll: true });
+  });
+  note.showModal();
+  close.focus({ preventScroll: true });
+  sfx('paper');
+}
+
+// Mark only the first occurrence in this passage. Never change the actual prose.
+function storyProse(board, lines, words, sfx) {
+  const prose = part('div', 'story-prose');
+  const unread = new Map(words);
+  for (const line of lines) {
+    const p = part('p');
+    let start = 0;
+    const matches = [...unread.keys()].map(word => ({ word, at: line.indexOf(word) }))
+      .filter(hit => hit.at >= 0).sort((a, b) => a.at - b.at);
+    for (const { word, at } of matches) {
+      if (at < start) continue;
+      const meaning = unread.get(word);
+      const trigger = part('button', 'story-word', word);
+      trigger.type = 'button';
+      trigger.setAttribute('aria-haspopup', 'dialog');
+      trigger.setAttribute('aria-label', word + ' 뜻 보기');
+      trigger.addEventListener('click', () => openWord(board, trigger, meaning, sfx));
+      p.append(line.slice(start, at), trigger);
+      start = at + word.length;
+      unread.delete(word);
+    }
+    p.append(line.slice(start));
+    prose.append(p);
+  }
+  return prose;
 }
 
 export function renderCaseReader(board, options) {
@@ -29,6 +106,7 @@ export function renderCaseReader(board, options) {
   });
   function setSize(large) {
     board.dataset.large = String(large);
+    size.setAttribute('aria-pressed', String(large));
     size.textContent = large ? '기본 크기' : '글자 크게';
   }
   setSize(options.large);
@@ -39,9 +117,10 @@ export function renderCaseReader(board, options) {
   title.tabIndex = -1;
   title.setAttribute('aria-describedby', 'case-page-number');
   leaf.setAttribute('aria-labelledby', title.id);
-  const prose = part('div', 'story-prose');
-  for (const line of current.body) prose.append(part('p', '', line));
-  leaf.append(top, title, prose);
+  const words = wordsFor(art.portrait, !last);
+  leaf.append(top, title);
+  if (number === 1 && words.length) leaf.append(part('p', 'word-guide', '점선이 있는 낱말을 누르면 뜻을 볼 수 있어.'));
+  leaf.append(storyProse(board, current.body, words, options.sfx));
   if (current.question) {
     const question = part('div', 'story-question');
     question.append(part('span', '', '이번 사건'), part('strong', '', current.question));
@@ -65,6 +144,7 @@ export function renderCaseReader(board, options) {
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
   progress.disabled = true;
+  progress.setAttribute('aria-label', count.textContent + ' · 아래에 이어지는 글 읽기');
   progress.append(count, more);
   const leave = button('story-close', last ? 'story-forward' : 'story-skip', onLeave,
     !last && returnLabel === '단서 찾기' ? '바로 단서 찾기' : returnLabel);
@@ -83,6 +163,7 @@ export function renderCaseReader(board, options) {
     const atEnd = entries.at(-1).isIntersecting;
     if (atEnd && document.activeElement === progress) forward.focus({ preventScroll: true });
     progress.disabled = atEnd;
+    progress.setAttribute('aria-label', count.textContent + (atEnd ? '' : ' · 아래에 이어지는 글 읽기'));
   });
   observer.observe(bottom);
   return () => observer.disconnect();
@@ -116,7 +197,12 @@ function addSceneInteraction(board, plate, leaf, { art, button, moment, date, pl
   });
   choices.append(...buttons);
   direct.append(part('strong', '', prompt), choices, answer);
-  if (number === 1 || page === pages.length - 1) leaf.append(direct);
+  const recap = part('summary');
+  if (number === 1 && page > 0 && sceneAction(art.portrait, moment)) {
+    const record = part('details', 'story-recap');
+    record.append(recap, direct);
+    leaf.append(record);
+  } else if (number === 1 || page === pages.length - 1) leaf.append(direct);
 
   function select(index) {
     moment = index;
@@ -126,6 +212,7 @@ function addSceneInteraction(board, plate, leaf, { art, button, moment, date, pl
   }
   function showChoice() {
     const saved = sceneAction(art.portrait, moment);
+    if (saved) recap.textContent = '내가 한 일 · ' + saved.label + '  (바꾸기)';
     title.textContent = saved ? '내 선택 · ' + saved.label : '그림 속에서 돕기';
     visit.dataset.kept = String(Boolean(saved));
     buttons.forEach((pick, i) => pick.setAttribute('aria-pressed', String(i === moment)));

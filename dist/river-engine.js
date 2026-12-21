@@ -1,13 +1,13 @@
 import { volumes as allVolumes, endings, modernEpilogues } from './river-story.js';
-import { alternatePackets, recordFailure, triedBefore, chapterCountBefore, chapterTitle, currentYear, loadRun, newRun,
+import { alternatePackets, recordFailure, triedBefore, chapterCountBefore, chapterTitle, currentYear, inkRule, loadRun, newRun,
   packet, perspective, randomSeed, seriesFor, stored, write, SAVE, LAST, LARGE_TEXT, EDITION } from './river-state.js';
 import { cardArt, chapterArt, chapterOpening, collect, epilogueArt, keepBook, modernBody, notebook, preserveLetters } from './river-books.js';
 import { elem, paragraphs } from './elements.js';
 import * as historySources from './river-sources.js';
-import { mission, portraits, soughtClue, clueTask, wrongLine } from './case-missions.js';
+import { mission, portraits, soughtClue, clueTask, wrongLine, evidenceHint, checkDeduction } from './case-missions.js';
 import { conversations, conversationLines } from './river-voices.js';
 import { renderProofPrint } from './proof-print.js';
-import { renderCaseReader, storyIllustration } from './case-reader.js';
+import { renderCaseReader, storyIllustration, readingPosition, restorePosition } from './case-reader.js';
 import { letterFor, runLetters } from './letter-model.js';
 import { letterReward, letterPicker } from './letter-ui.js';
 
@@ -35,7 +35,7 @@ function nextMove(run) {
     const actions = {
       mode: '첫 사건을 시작할 방법을 골라.',
       opening: '이번 장에서 누구에게 도움을 받을지 골라 봐.',
-      stop: '다시 도전하거나 이야기 모드로 이어 가자.',
+      stop: '마지막 추리를 살펴보고 이번 장에 다시 도전해 봐.',
       aftermath: '밝혀낸 이야기를 읽고 다음 장면을 열어 봐.',
       interlude: run.page < 0 ? '누구의 이야기를 따라갈지 골라.' : '선택한 이야기를 이어서 읽어 봐.',
       closing: run.chapter === volumes.length - 1 ? '마지막 원고를 펼쳐 봐.' : '다음 시대로 넘어가자.',
@@ -52,13 +52,17 @@ function nextMove(run) {
   }
   if (run.step === 'theories') {
     if (triedBefore(run)) {
-      return run.theory === puzzle.solution.option
-        ? '추리는 맞아. 단서 옆의 ‘바꾸기’를 눌러 다른 문장을 찾아봐.'
-        : '두 단서를 다시 읽고 다른 추리를 골라 봐.';
+      const last = checkDeduction(puzzle, run);
+      return last?.kind === 'evidence' ? '다시 찾을 단서에 표시해 뒀어. 그 단서를 눌러 봐.' : '두 단서를 다시 읽고 다른 추리를 골라 봐.';
     }
+    if (run.theory && run.theory === run.confirmedTheory) return '맞힌 추리는 그대로 골라 뒀어. 바꾼 단서와 함께 확인해 봐.';
     return run.theory ? '고른 내용이 두 단서와 맞으면 ‘내 추리 확인하기’를 눌러.' : '두 단서를 모두 설명할 수 있는 추리를 하나 골라 봐.';
   }
-  if (run.pins.length === 2) return '아래에서 ‘두 단서로 추리하기’를 누르거나 ‘바꾸기’로 단서를 바꿔 봐.';
+  if (run.pins.length === 2) {
+    if (run.card && run.pins.some(pin => pin.card === run.card)) return '이 카드에서 고른 문장을 바꾸려면 다른 한 줄을 눌러 봐.';
+    if (run.card) return '새 카드를 쓰려면 아래 단서 중 바꾸고 싶은 것을 먼저 눌러 봐.';
+    return '아래에서 ‘두 단서로 추리하기’를 누르거나 바꾸고 싶은 단서를 눌러 봐.';
+  }
   if (run.card) {
     if (run.pins.some(pin => pin.card === run.card)) return '이미 이 카드에서 단서를 골랐어. 다른 문장을 고르거나 ‘다른 카드 보기’를 눌러 봐.';
     return '단서가 될 문장 한 줄을 눌러 봐.';
@@ -167,7 +171,6 @@ export function startRiver(api, entry = 'guided') {
   let previousScene = '';
   let scrollTarget = '';
   let cardScroll = 0;
-  let storyScroll = 0;
   let stopWatchingPage;
   write(SAVE, run);
 
@@ -193,8 +196,9 @@ export function startRiver(api, entry = 'guided') {
   function resetDraft() {
     delete run.moment;
     delete run.failedAttempts;
+    delete run.confirmedTheory;
     Object.assign(run, { step: 'sources', card: null, pins: [], theory: null, tries: 0, lastFailed: '', hint: false, story: null });
-    storyScroll = cardScroll = 0;
+    cardScroll = 0;
   }
   function transition(phase, sound = 'tap') {
     run.phase = phase;
@@ -258,7 +262,7 @@ export function startRiver(api, entry = 'guided') {
       Object.assign(run, newRun('guided'), { seed, prologue: Boolean(run.prologue), expanded: Boolean(run.expanded) });
       transition('puzzle');
     }), choiceCard('mode-story', 'river-theory', 'Ⅱ', '혼자 추리하기', '두 단서와 추리를 함께 확인해 봐. 몇 번이든 다시 도전할 수 있어.', () => choose('story')),
-      choiceCard('mode-challenge', 'river-theory', 'Ⅲ', '잉크 세 방울 도전', '추리가 틀리면 잉크가 한 방울 줄어. 세 방울을 다 쓰면 이번 장을 처음부터 다시 시작해.', () => choose('challenge')));
+      choiceCard('mode-challenge', 'river-theory', 'Ⅲ', '잉크 세 방울 도전', inkRule, () => choose('challenge')));
     board.append(rack);
   }
 
@@ -308,10 +312,10 @@ export function startRiver(api, entry = 'guided') {
       scrollTarget = '.case-lines .river-message';
       return refresh(wrongLine(puzzle(), card, run.pins), 'miss');
     }
+    rememberConfirmedTheory();
     if (previous >= 0) run.pins[previous] = choice;
     else run.pins.push(choice);
     run.card = null;
-    run.theory = null;
     run.hint = false;
     run.step = run.pins.length === 2 ? 'theories' : 'sources';
     transition('puzzle', 'match');
@@ -364,21 +368,28 @@ export function startRiver(api, entry = 'guided') {
     return wrap;
   }
 
-  function collected() {
+  function rememberConfirmedTheory() {
+    // Check the old pair before editing. A guess that was never submitted stays unconfirmed.
+    if (run.theory === puzzle().solution.option && triedBefore(run)) run.confirmedTheory = run.theory;
+    if (run.theory !== run.confirmedTheory) run.theory = null;
+  }
+  function replacePins(indices) {
+    rememberConfirmedTheory();
+    run.pins = run.pins.filter((_, index) => !indices.includes(index));
+    run.hint = false;
+    gallery();
+  }
+  function collected(missed = []) {
     const strip = elem('section', 'case-pins');
     strip.setAttribute('aria-label', '내가 고른 문장');
     run.pins.forEach((pin, index) => {
       const card = puzzle().cards.find(item => item.id === pin.card);
-      const selected = button('slot-' + index, 'case-pin', () => {
-        run.pins.splice(index, 1);
-        run.theory = null;
-        run.hint = false;
-        gallery();
-      });
+      const selected = button('slot-' + index, 'case-pin', () => replacePins([index]));
+      if (missed.includes(index)) selected.classList.add('needs-review');
       selected.append(cardPicture(puzzle().id, card, 'pin-art', true));
       const text = elem('span', 'pin-copy');
       text.append(elem('strong', '', '단서 ' + (index + 1) + ' · ' + card.title), elem('span', '', card.lines[pin.line]));
-      selected.append(text, elem('span', 'pin-change', '바꾸기'));
+      selected.append(text, elem('span', 'pin-change', missed.includes(index) ? '다시 찾기' : '바꾸기'));
       strip.append(selected);
     });
     return strip;
@@ -432,6 +443,19 @@ export function startRiver(api, entry = 'guided') {
   }
   function checkpoint(board) {
     heading(board, chapterLabel() + ' · 잉크 세 방울 도전', '잉크를 세 방울 다 썼어!');
+    const last = checkDeduction(puzzle(), run);
+    if (last?.reason) {
+      const review = elem('section', 'last-deduction');
+      const option = puzzle().options.find(item => item.id === run.theory);
+      review.append(elem('strong', '', '마지막 추리 · ' + puzzle().title), elem('p', '', option.text));
+      for (const i of last.missed ?? []) {
+        const pin = run.pins[i];
+        const card = puzzle().cards.find(item => item.id === pin.card);
+        review.append(elem('p', 'missed-line', '단서 ' + (i + 1) + ' · ' + card.lines[pin.line]));
+      }
+      review.append(elem('p', 'last-reason', last.reason));
+      board.append(review);
+    }
     board.append(paragraphs('river-prose', ['이번 장의 첫 사건부터 다시 시작해 보자. 이번 장에서 얻은 점수만 사라져. 이전 장의 점수와 보관함에 모은 기록은 그대로 남아.']));
     function retry(mode) {
       const file = packet(vol().puzzles[0], run.files[run.chapter]);
@@ -464,17 +488,15 @@ export function startRiver(api, entry = 'guided') {
   function synthesize() {
     if (run.phase !== 'puzzle' || run.history.length !== chapterCountBefore(volumes, run.chapter) + run.puzzle) return;
     if (run.pins.length !== 2) return refresh('서로 다른 카드 두 장에서 단서를 한 줄씩 골라 봐.');
-    const opt = puzzle().options.find(item => item.id === run.theory);
-    if (!opt) return refresh('두 단서에 모두 맞는 추리를 하나 골라 봐.');
-    if (run.theory !== puzzle().solution.option) {
+    const result = checkDeduction(puzzle(), run);
+    if (!result) return refresh('두 단서에 모두 맞는 추리를 하나 골라 봐.');
+    if (result.kind === 'theory') {
       focusKey = 'theory-' + run.theory;
-      return failedConnection(opt.feedback + ' 고른 단서는 그대로야. 다른 추리를 골라 봐.');
+      return failedConnection(result.reason + ' 고른 단서는 그대로야. 다른 추리를 골라 봐.');
     }
-    if (!run.pins.every(isProof)) {
-      const matched = run.pins.filter(isProof).length;
-      focusKey = 'to-sources';
-      return failedConnection(matched ? '추리는 맞았어! 두 단서 중 한 줄만 이 추리와 맞아. ‘카드 다시 보기’를 눌러 다른 한 줄을 찾아봐.'
-        : '추리는 맞았어! 하지만 두 문장 모두 이 추리의 근거로 쓰기 어려워. ‘카드 다시 보기’를 눌러 단서를 새로 골라 봐.');
+    if (result.kind === 'evidence') {
+      focusKey = 'synthesize';
+      return failedConnection(result.reason);
     }
     const nextStreak = run.tries ? 0 : streak() + 1;
     const variant = Number(run.files[run.chapter] === 1 && alternatePackets.has(puzzle().id));
@@ -575,7 +597,7 @@ export function startRiver(api, entry = 'guided') {
     const next = run.story.page + offset;
     if (next < 0 || next >= storyPages().length) return;
     run.story.page = next;
-    storyScroll = 0;
+    delete run.story.position;
     moveHead = true;
     save();
     api.sfx('paper');
@@ -587,13 +609,11 @@ export function startRiver(api, entry = 'guided') {
     if (!alive || run.phase !== 'puzzle') return;
     const leaving = isReading(run);
     if (leaving) {
-      const spread = panel.querySelector('.story-spread');
-      const leaf = panel.querySelector('.story-leaf');
-      storyScroll = spread.scrollTop || leaf.scrollTop;
+      run.story.position = readingPosition(panel);
       run.story.open = false;
     } else {
       cardScroll = panel.scrollTop;
-      run.story = { open: true, page: run.story?.page ?? 0, revisit: true };
+      run.story = { page: 0, ...run.story, open: true, revisit: true };
     }
     moveHead = true;
     save();
@@ -606,7 +626,7 @@ export function startRiver(api, entry = 'guided') {
   }
 
   function readerKey(event) {
-    if (event.target?.closest?.('.scene-room')) return;
+    if (event.target?.closest?.('dialog')) return;
     if (!isReading(run) || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
     if (!['ArrowLeft', 'ArrowRight', 'Escape'].includes(event.key)) return;
     event.preventDefault();
@@ -622,15 +642,19 @@ export function startRiver(api, entry = 'guided') {
     caseHeading(board);
     const instruction = elem('h3', 'case-instruction', nextMove(run));
     instruction.setAttribute('aria-live', 'polite');
+    const last = triedBefore(run) ? checkDeduction(puzzle(), run) : null;
+    const missed = last?.missed;
     if (theory) {
-      board.append(collected(), instruction, theoryRack());
+      board.append(collected(missed), instruction, theoryRack());
       if (message) board.append(status(message, messageType));
-      const submit = control('synthesize', '내 추리 확인하기', synthesize, 'is-primary confirm-deduction');
+      else if (last?.reason) board.append(status(last.reason, 'feedback'));
+      const label = missed ? (missed.length === 1 ? '단서 ' + (missed[0] + 1) + ' 다시 찾기' : '두 단서 다시 찾기') : '내 추리 확인하기';
+      const submit = control('synthesize', label, missed ? () => replacePins(missed) : synthesize, 'is-primary confirm-deduction');
       submit.disabled = !run.theory || run.pins.length !== 2;
       board.append(controls(submit, control('to-sources', '카드 다시 보기', () => changeStep('sources'), 'is-subtle')));
     } else {
       board.append(instruction, reading ? reader() : sourceRack());
-      if (run.pins.length) board.append(collected());
+      if (run.pins.length) board.append(collected(missed));
       if (!reading && message) board.append(status(message, messageType));
       if (run.pins.length === 2) {
         board.append(controls(control('to-theories', '두 단서로 추리하기', () => changeStep('theories'), 'is-primary')));
@@ -647,18 +671,7 @@ export function startRiver(api, entry = 'guided') {
     if (helpful && (run.history.length || !run.assisted)) tools.append(powerButton());
     board.append(tools);
     if (run.hint) {
-      const p = puzzle();
-      const wanted = soughtClue(p, run.pins);
-      let cue = p.hint;
-      if (!theory && run.pins.length < 2 && wanted) {
-        const currentIsClue = p.solution.proof.some(ref => ref.card === run.card && !run.pins.some(pin => pin.card === run.card && pin.line === ref.line));
-        const target = p.cards.find(card => card.id === wanted.card);
-        cue = currentIsClue ? clueTask(p, run.pins, run.card) : clueTask(p, run.pins);
-        if (run.assisted && !currentIsClue) {
-          cue = (reading ? '‘다른 카드 보기’를 눌러 ' : '') + '〈' + target.title + '〉 카드를 열어 봐. ' + cue;
-        }
-      }
-      const tip = status(cue, 'hint');
+      const tip = status(evidenceHint(puzzle(), run), 'hint');
       tip.className += ' case-tip';
       board.append(tip);
     }
@@ -835,10 +848,7 @@ export function startRiver(api, entry = 'guided') {
       }
     }
 
-    if (reading && storyScroll) {
-      board.querySelector('.story-spread').scrollTop = storyScroll;
-      board.querySelector('.story-leaf').scrollTop = storyScroll;
-    }
+    if (reading) restorePosition(board, run.story.position);
     if (scrollTarget) board.querySelector(scrollTarget)?.scrollIntoView?.({ block: 'nearest', behavior: 'auto' });
     scrollTarget = '';
   }
@@ -848,8 +858,21 @@ export function startRiver(api, entry = 'guided') {
     focusKey = target.dataset.riverAction;
     actions.get(focusKey)?.();
   }
-  function dispose() {
+  function savePosition() {
+    if (!alive || !isReading(run)) return;
+    const position = readingPosition(panel);
+    if (position.top === (run.story.position?.top ?? 0)) return;
+    run.story.position = position;
+    save();
+  }
+  function onVisibility() {
+    if (document.hidden) savePosition();
+  }
+  function dispose(rememberPage = false) {
+    if (rememberPage) savePosition();
     alive = false;
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', savePosition);
     stopWatchingPage?.();
     panel.removeEventListener('click', click);
     panel.removeEventListener('keydown', readerKey);
@@ -857,6 +880,8 @@ export function startRiver(api, entry = 'guided') {
   }
   panel.addEventListener('click', click);
   panel.addEventListener('keydown', readerKey);
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', savePosition);
   api.storyButton?.addEventListener('click', toggleStory);
   render();
   return dispose;

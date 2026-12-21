@@ -4,6 +4,7 @@ import { volumes, endings } from './river-story.js';
 import { sources, outsideHistory } from './river-sources.js';
 import { createPressSound } from './press-audio.js';
 import { portraitAlbum } from './case-missions.js';
+import { inkRule } from './river-state.js';
 
 const el = id => document.getElementById(id);
 const game = el('press-game');
@@ -69,7 +70,7 @@ function mode(value) {
   el('colophon').hidden=value!=='result';
 }
 function home() {
-  cleanup?.(); cleanup=null;
+  cleanup?.(true); cleanup=null;
   mode('home');scene('title');
   const journey = riverJourney();
   el('begin').querySelector('span').textContent = journey ? '이어서 플레이' : riverBooks().length ? '새로 플레이' : '첫 사건 시작';
@@ -206,7 +207,7 @@ function chooseStart() {
   const list=tag('div',undefined,'start-choices');
   for(const [id,title,description] of [
     ['free','혼자 추리하기','단서를 한 줄씩 고를 때는 맞았는지 알려 주지 않아. 두 단서와 추리를 함께 확인해 봐. 몇 번이든 다시 해도 돼.'],
-    ['challenge','잉크 세 방울 도전','추리가 틀리면 잉크가 한 방울 줄어. 같은 단서로 똑같이 추리하면 또 줄지는 않아. 세 방울을 다 쓰면 이번 장을 처음부터 다시 시작해.']
+    ['challenge','잉크 세 방울 도전',inkRule]
   ]) {
     const pick=button('','start-choice',()=>{library.close();start(id)});
     pick.dataset.startMode=id;
@@ -222,7 +223,7 @@ function showHelp() {
   const guide=tag('div',undefined,'help-practice');
   const heading=tag('h3','연습 · 종이별을 찾아라');
   const instruction=p('이야기를 읽고 ‘단서 찾기’를 눌러. 서로 다른 그림 카드 두 장에서 단서를 한 줄씩 골라 봐. 두 단서에 모두 맞는 추리를 고르고 ‘내 추리 확인하기’를 눌러. 이야기가 기억나지 않으면 위쪽 ‘사건 이야기’를 다시 열어 봐.');
-  const playScene=p('공책에 글을 쓰고 남은 빈 곳을 ‘여백’이라고 해. 네가 그림 속 사람을 도와주면 사건을 푼 뒤에 그 사람이 여백에 쪽지를 남겨 줘. 바로 추리하고 싶을 때는 도와주기를 건너뛰어도 돼.');
+  const playScene=p('공책에 글을 쓰고 남은 빈 곳을 ‘여백’이라고 해. 이야기에서 점선이 있는 낱말을 누르면 뜻을 볼 수 있어. 그림 속 사람을 도와주면 사건을 푼 뒤에 그 사람이 여백에 쪽지를 남겨 줘. 바로 추리하고 싶을 때는 도와주기를 건너뛰어도 돼.');
   const letters=p('받은 쪽지는 ‘기록 보관함’에서 다시 볼 수 있어. 마음에 드는 쪽지를 책갈피로 끼워 두면 2026년의 윤슬이가 발견해.');
   const exercise=tag('div',undefined,'help-exercise');
   const feedback=tag('p',undefined,'help-feedback');

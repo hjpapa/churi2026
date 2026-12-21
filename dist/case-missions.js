@@ -152,3 +152,36 @@ export function wrongLine(puzzle, card, pins) {
   if (clues[card.id]) return '이 카드에 단서가 있어. 다른 문장도 읽어 봐. ' + clues[card.id];
   return '이 카드에는 찾는 단서가 없어. ‘다른 카드 보기’를 눌러 봐. ' + clueTask(puzzle, pins);
 }
+
+// Explicit hints follow the open card, even when automatic guidance is off.
+export function evidenceHint(puzzle, { pins, card, assisted, step }) {
+  if (step === 'theories') return puzzle.hint;
+  const wanted = soughtClue(puzzle, pins);
+  if (card) {
+    const ref = puzzle.solution.proof.find(item => item.card === card);
+    if (!ref) return '이 카드에는 이번 사건을 풀 단서가 없어. ‘다른 카드 보기’를 눌러 봐.';
+    if (pins.some(pin => pin.card === card && pin.line === ref.line)) {
+      return wanted ? '이 카드에서는 이미 단서를 찾았어. ‘다른 카드 보기’를 눌러 봐.'
+        : '이 카드의 단서는 잘 골랐어. 이제 ‘두 단서로 추리하기’를 눌러 봐.';
+    }
+    return clueTask(puzzle, pins, card);
+  }
+  if (!wanted || pins.length === 2) return puzzle.hint;
+  const task = clueTask(puzzle, pins);
+  const target = puzzle.cards.find(item => item.id === wanted.card);
+  return assisted ? '〈' + target.title + '〉 카드를 열어 봐. ' + task : task;
+}
+
+// A conclusion and its supporting lines are checked separately.
+export function checkDeduction(puzzle, { pins, theory }) {
+  const option = puzzle.options.find(item => item.id === theory);
+  if (pins.length !== 2 || !option) return null;
+  if (option.id !== puzzle.solution.option) return { kind: 'theory', reason: option.feedback };
+  const missed = pins.flatMap((pin, index) =>
+    puzzle.solution.proof.some(ref => ref.card === pin.card && ref.line === pin.line) ? [] : [index]);
+  if (!missed.length) return { kind: 'solved' };
+  const reason = missed.length === 1
+    ? '추리는 맞았어! 단서 ' + (missed[0] + 1) + '만 이 추리와 맞지 않아.'
+    : '추리는 맞았어! 두 문장 모두 이 추리의 근거로 쓰기 어려워.';
+  return { kind: 'evidence', missed, reason };
+}
