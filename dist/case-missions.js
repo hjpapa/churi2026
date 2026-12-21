@@ -6,9 +6,9 @@ const cases = {
   ...entriesFor('missions'),
   'treaty-rumor': {
     title: '황제와 대신들은 모두 을사늑약에 찬성했을까?',
-    voice: '아이가 신문을 꼭 쥐고 물었어. “고종 황제도 찬성하셨다고 할머니께 말씀드려도 돼요?” 소문이 맞는지 같이 알아보자.',
+    voice: '아이가 신문을 꼭 쥐고 물었어. “우리 황제도 찬성하셨다고 할머니께 말씀드려도 돼요?” 소문이 맞는지 같이 알아보자.',
     clues: {
-      palace: '고종 황제가 뭐라고 대답하셨는지 찾아봐.',
+      palace: '황제께서 뭐라고 대답하셨는지 찾아봐.',
       ministers: '‘대신’은 나라의 중요한 일을 맡은 사람이야. 조약에 찬성한 대신은 몇 명일까?',
       messenger: '신문을 돌리던 형은 황제가 뭐라고 답하셨다고 들었을까?',
       visitors: '손님의 말에 따르면 조약에 찬성한 대신은 몇 명일까?'
@@ -78,7 +78,7 @@ const cases = {
   },
   'freedom-wait': {
     title: '광복 날, 할머니는 왜 조용하셨을까?',
-    voice: '다들 해방 만세를 외치는데 막례 할머니는 내 손을 꼭 잡고 문만 바라보셨어. 그때 할머니는 무슨 생각을 하셨을까?',
+    voice: '가게 앞에서 몇 사람이 만세를 외칠 때, 막례 할머니는 내 손을 꼭 잡고 문만 바라보셨어. 그때 할머니는 무슨 생각을 하셨을까?',
     clues: {
       joy: '내 손을 꼭 잡으셨을 때 어떤 마음이셨을까?',
       chair: '할머니가 문 쪽에 귀를 기울이신 이유를 찾아봐.',
@@ -181,7 +181,7 @@ export function checkDeduction(puzzle, { pins, theory }) {
     puzzle.solution.proof.some(ref => ref.card === pin.card && ref.line === pin.line) ? [] : [index]);
   if (!missed.length) return { kind: 'solved' };
   const reason = missed.length === 1
-    ? '추리는 맞았어! 단서 ' + (missed[0] + 1) + '만 이 추리와 맞지 않아.'
+    ? '추리는 맞았어! 〈' + puzzle.cards.find(card => card.id === pins[missed[0]].card).title + '〉에서 고른 문장만 다시 살펴봐.'
     : '추리는 맞았어! 두 문장 모두 이 추리의 근거로 쓰기 어려워.';
   return { kind: 'evidence', missed, reason };
 }

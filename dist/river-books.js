@@ -124,6 +124,29 @@ export function chapterOpening(volumes, c, paths) {
   return echo ? [...opening, echo] : opening;
 }
 
+export const foreword = {
+  place: '2026년 · 동네 도서관',
+  text: '“여긴 이름이 들어갈 자리 같은데. 왜 비었지?” 윤슬이가 빨간 실을 따라 책장을 거슬러 넘기자, 신문 한 장을 맞잡은 두 사람이 보였다.'
+};
+
+// Only show witnesses actually met in this playthrough. The oldest books start in 1919.
+export function rememberedProof(firstPuzzle, variant, current) {
+  if (current.id !== 'freedom-wait' || firstPuzzle.id !== 'treaty-rumor' || ![0, 1].includes(variant)) return null;
+  const then = packet(firstPuzzle, variant);
+  const past = proofEntries(then)[0];
+  const today = proofEntries(current)[0];
+  return {
+    cards: [
+      { year: 1905, id: then.id, ...past },
+      { year: 1945, id: current.id, ...today }
+    ],
+    lines: [
+      '다정은 외할머니 옥분의 공책을 펼쳤다. ‘모두 찬성했대.’ 그 옛날 소문에도 똑같은 두 글자가 있었다.',
+      '“나도 ‘모두’라고 써 버렸네. 할머니 손을 꼭 잡고 있었는데.”'
+    ]
+  };
+}
+
 export function modernBody(page, paths, firstAction) {
   const beginning = {
     'red-knot': '지우가 맨 앞장에 붙은 봉투 그림을 가리켰다. “이 매듭, 당기면 풀리겠다.” 윤슬이 손가락으로 빨간 실을 따라가 보았다. 실 끝에 옥분이 간직해 둔 두 글자가 보였다. ‘우리’.',
@@ -177,6 +200,8 @@ export function keepBook(run) {
   const asked = run.history.filter(item => item.asked).map(item => item.id);
   const moments = Object.fromEntries(run.history.filter(item => sceneAction(item.id, item.moment)).map(item => [item.id, item.moment]));
   const entry = { id, expanded: Boolean(run.expanded), prologue: Boolean(run.prologue), endingId: run.ending, paths, variants, asked, moments, legacy: paths.includes(null) };
+  // Keep the paragraph order of books completed before the two new scenes.
+  entry.hasFrame = Boolean(run.expanded);
   entry.keptLetter = Object.hasOwn(moments, run.keptLetter) ? run.keptLetter : null;
   write(BOOKS, { edition: EDITION, books: [entry, ...bookShelf().filter(book => book.id !== id)] });
   return id;
@@ -206,7 +231,8 @@ export function riverBook(id) {
   volumes.forEach((vol, c) => {
     const art = entry.expanded ? storyIllustration(vol.puzzles[0].id) : chapterArt[vol.year];
     const label = chapterTitle(volumes, vol) + ' · ' + vol.person;
-    add(vol.year, label, vol.title, chapterOpening(volumes, c, entry.paths), art);
+    const opening = chapterOpening(volumes, c, entry.paths);
+    add(vol.year, label, vol.title, entry.hasFrame && vol.year === 1905 ? [foreword.place, foreword.text, vol.puzzles[0].date + ' · ' + vol.place, ...opening] : opening, art);
     vol.puzzles.forEach((base, i) => {
       const year = caseYear(vol, base);
       const variant = entry.variants[index];
@@ -221,7 +247,8 @@ export function riverBook(id) {
         if (moment) lines.unshift(moment.memory);
         // A missing field identifies books printed before letters were introduced.
         const letter = Object.hasOwn(entry, 'keptLetter') && letterFor(base.id, entry.moments?.[base.id]);
-        add(year, label + ' · 이어진 기록', second.card.title, [second.text, conclusion(p), ...p.aftermath, ...lines], cardArt(p.id, second.card), letter);
+        const memory = entry.hasFrame && rememberedProof(volumes[0].puzzles[0], entry.variants[0], p);
+        add(year, label + ' · 이어진 기록', second.card.title, [second.text, conclusion(p), ...p.aftermath, ...(memory?.lines || []), ...lines], cardArt(p.id, second.card), letter);
       } else if (typeof savedNote?.text === 'string' && savedNote.text) {
         add(year, label + ' · 이전 판에 남긴 쪽지', base.title, savedNote.text.split('\n'), art);
       } else {

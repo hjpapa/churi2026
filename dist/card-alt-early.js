@@ -3,7 +3,7 @@ import { gwangjuAlt } from './card-alt-1929.js';
 export const earlyAlt = {
   ...gwangjuAlt,
   "treaty-rumor--palace": "해 질 녘, 붉은 단풍나무 아래 경운궁 돌담을 따라 기와를 얹은 궁궐 문이 서 있다.",
-  "treaty-rumor--ministers": "궁궐 안 낮은 나무 책상에 곱게 접은 종이 다섯 장과 붓 한 자루가 나란히 놓여 있다.",
+  "treaty-rumor--ministers": "낮은 나무 책상에 곱게 접은 종이 다섯 장과 붓 한 자루가 나란히 놓여 있다.",
   "treaty-rumor--tea": "얇게 썬 생강 옆에서 따뜻한 생강차 한 그릇이 김을 피운다.",
   "treaty-rumor--ink": "접은 신문 가장자리에 검은 먹이 크게 번져 있다.",
   "treaty-rumor--messenger": "노란 낙엽이 흩날리는 골목에서 소년이 돌돌 만 신문을 높이 들고 달려온다.",

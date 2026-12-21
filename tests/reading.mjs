@@ -3,6 +3,9 @@ import { volumes, classicVolumes, alternateFiles } from '../dist/river-story.js'
 import { wordsFor } from '../dist/story-words.js';
 import { evidenceHint, checkDeduction, mission } from '../dist/case-missions.js';
 import { readingPosition, restorePosition } from '../dist/case-reader.js';
+import { packet } from '../dist/river-state.js';
+import { rememberedProof } from '../dist/river-books.js';
+import { highlights, sources } from '../dist/river-sources.js';
 
 const unique = new Set();
 let locations = 0;
@@ -44,7 +47,9 @@ for (const volume of volumes) {
         for (const i of [0, 1]) {
           const swapped = [...pins];
           swapped[i] = { ...pins[i], line: 1 - pins[i].line };
-          assert.deepEqual(checkDeduction(puzzle, { theory, pins: swapped }).missed, [i]);
+          const feedback = checkDeduction(puzzle, { theory, pins: swapped });
+          assert.deepEqual(feedback.missed, [i]);
+          assert(feedback.reason.includes(puzzle.cards.find(c => c.id === swapped[i].card).title));
         }
         const wrong = puzzle.options.find(o => o.id !== theory);
         assert.equal(checkDeduction(puzzle, { theory: wrong.id, pins }).reason, wrong.feedback);
@@ -57,6 +62,29 @@ for (const volume of volumes) {
 assert.equal(cards, 96);
 assert.equal(unique.size, 41);
 assert.equal(locations, 45);
+assert.deepEqual(Object.keys(highlights).sort(), Object.keys(sources).sort());
+const first = volumes[0].puzzles[0];
+const liberation = volumes.at(-1).puzzles[0];
+assert(!mission(first).voice.includes('고종'));
+assert(sources.treaty.summary.includes('고종'));
+assert(sources.runner.summary.includes('29일'));
+assert(sources.language.summary.includes('1944년 12월'));
+for (const earlier of [0, 1]) {
+  for (const later of [0, 1]) {
+    const current = packet(liberation, later);
+    const memory = rememberedProof(first, earlier, current);
+    assert.deepEqual(memory.cards.map(item => item.card.id),
+      [earlier ? 'messenger' : 'palace', later ? 'sing' : 'joy']);
+    assert(memory.cards[0].line.includes('황제') && !memory.cards[0].line.includes('고종'));
+    assert(current.aftermath.join('').includes('모두'));
+    for (const [index, p] of [packet(first, earlier), current].entries()) {
+      const chosen = memory.cards[index];
+      assert(p.solution.proof.some(ref => ref.card === chosen.card.id && chosen.card.lines[ref.line] === chosen.line));
+    }
+  }
+}
+assert.equal(rememberedProof(volumes[1].puzzles[0], 0, liberation), null);
+assert.equal(rememberedProof(first, 0, first), null);
 for (const volume of classicVolumes) {
   checkWords(volume.puzzles[0].id, true, volume.opening);
   for (const puzzle of volume.puzzles) checkWords(puzzle.id, false, puzzle.lead);

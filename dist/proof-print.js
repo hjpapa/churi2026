@@ -8,6 +8,20 @@ function thumbnail(puzzleId, cardId) {
   return picture;
 }
 
+export function renderMemory(memory) {
+  const wrap = piece('section', 'proof-memory');
+  wrap.setAttribute('aria-label', '다정이 나란히 펼쳐 본 두 기록');
+  const pair = piece('div', 'memory-pair');
+  for (const { year, id, card, line } of memory.cards) {
+    const quote = piece('figure', 'memory-card');
+    quote.append(thumbnail(id, card.id), piece('figcaption', '', year + '년 · ' + card.title),
+      piece('p', '', line));
+    pair.append(quote);
+  }
+  wrap.append(piece('p', '', memory.lines[0]), pair, piece('p', 'memory-voice', memory.lines[1]));
+  return wrap;
+}
+
 function doorSequence() {
   const strip = piece('ol', 'proof-sequence');
   strip.setAttribute('aria-label', '인쇄소 앞에서 일어난 순서');

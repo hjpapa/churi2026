@@ -119,6 +119,11 @@ export function renderCaseReader(board, options) {
   leaf.setAttribute('aria-labelledby', title.id);
   const words = wordsFor(art.portrait, !last);
   leaf.append(top, title);
+  if (current.foreword) {
+    const prologue = part('aside', 'story-prologue');
+    prologue.append(part('strong', '', current.foreword.place), part('p', '', current.foreword.text));
+    leaf.append(prologue, part('div', 'story-then', date + ' · ' + place.split(' · ').at(-1)));
+  }
   if (number === 1 && words.length) leaf.append(part('p', 'word-guide', '점선이 있는 낱말을 누르면 뜻을 볼 수 있어.'));
   leaf.append(storyProse(board, current.body, words, options.sfx));
   if (current.question) {
@@ -136,35 +141,41 @@ export function renderCaseReader(board, options) {
   turns.setAttribute('aria-label', '사건 이야기 쪽 넘기기');
   const count = part('span', 'story-count', (page + 1) + ' / ' + pages.length + '쪽');
   count.id = 'case-page-number';
-  const more = part('span', 'story-more', '더 읽기 ↓');
-  const progress = button('story-scroll', 'story-position', () => {
-    // On phones the picture scrolls with the page. On wider screens only the text scrolls.
+  const helpers = options.helpers;
+  if (helpers) leaf.append(helpers);
+  const more = button('story-scroll', 'story-forward story-more', () => {
     const area = spread.clientHeight ? spread : leaf;
-    area.scrollBy({ top: Math.max(60, area.clientHeight - 56),
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  });
-  progress.disabled = true;
-  progress.setAttribute('aria-label', count.textContent + ' · 아래에 이어지는 글 읽기');
-  progress.append(count, more);
-  const leave = button('story-close', last ? 'story-forward' : 'story-skip', onLeave,
-    !last && returnLabel === '단서 찾기' ? '바로 단서 찾기' : returnLabel);
-  if (page > 0) turns.append(button('story-prev', 'story-back', () => onTurn(-1), '이전 쪽'));
-  if (!last) turns.append(leave);
-  const forward = last ? leave : button('story-next', 'story-forward', () => onTurn(1), '다음 쪽');
-  turns.append(progress, forward);
-
+    area.scrollBy({ top: Math.max(60, area.clientHeight - 56), behavior: 'auto' });
+  }, '아래 더 읽기');
+  let forward;
+  if (helpers) {
+    forward = part('span', 'story-pick', '위에서 도움을 하나 골라 봐.');
+  } else {
+    const leave = button('story-close', last ? 'story-forward' : 'story-skip', onLeave,
+      !last && returnLabel === '단서 찾기' ? '바로 단서 찾기' : returnLabel);
+    if (page > 0) turns.append(button('story-prev', 'story-back', () => onTurn(-1), '이전 쪽'));
+    if (!last) turns.append(leave);
+    forward = last ? leave : button('story-next', 'story-forward', () => onTurn(1), '다음 쪽');
+  }
+  turns.append(count, more, forward);
   spread.append(plate, leaf);
   board.append(spread, turns);
 
+  // In the primary action slot, finish the current page before offering a turn.
+  // The secondary skip and the header remain available for a deliberate shortcut.
+  function showContinuation(atEnd) {
+    const moveFocus = document.activeElement === more && atEnd;
+    const backToMore = document.activeElement === forward && !atEnd;
+    more.hidden = more.disabled = atEnd;
+    forward.hidden = !atEnd;
+    if (moveFocus) (helpers?.querySelector('button') || forward).focus({ preventScroll: true });
+    if (backToMore) more.focus({ preventScroll: true });
+  }
+  showContinuation(true);
   if (typeof IntersectionObserver === 'undefined') return;
   const bottom = part('div', 'story-bottom');
   leaf.append(bottom);
-  const observer = new IntersectionObserver(entries => {
-    const atEnd = entries.at(-1).isIntersecting;
-    if (atEnd && document.activeElement === progress) forward.focus({ preventScroll: true });
-    progress.disabled = atEnd;
-    progress.setAttribute('aria-label', count.textContent + (atEnd ? '' : ' · 아래에 이어지는 글 읽기'));
-  });
+  const observer = new IntersectionObserver(entries => showContinuation(entries.at(-1).isIntersecting));
   observer.observe(bottom);
   return () => observer.disconnect();
 }
@@ -213,7 +224,8 @@ function addSceneInteraction(board, plate, leaf, { art, button, moment, date, pl
   function showChoice() {
     const saved = sceneAction(art.portrait, moment);
     if (saved) recap.textContent = '내가 한 일 · ' + saved.label + '  (바꾸기)';
-    title.textContent = saved ? '내 선택 · ' + saved.label : '그림 속에서 돕기';
+    title.textContent = saved ? '내 선택 · ' + saved.label :
+      art.portrait === 'treaty-rumor' ? '신문이 날아가! 붙잡아 줄래?' : '그림 속에서 돕기';
     visit.dataset.kept = String(Boolean(saved));
     buttons.forEach((pick, i) => pick.setAttribute('aria-pressed', String(i === moment)));
     const hint = saved ? '사건을 풀면 네가 도와준 사람이 그림 쪽지를 보내 줄 거야.' : '도와주면 그림 쪽지를 받을 수 있어. 그냥 읽어도 좋아.';

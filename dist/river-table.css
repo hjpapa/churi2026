@@ -123,7 +123,7 @@
 .river-theory-mark { display: grid; place-content: center; min-width: 25px; min-height: 25px; border: 1px solid #a99c78; font: 700 .8rem/1.25 var(--rt-mono); }
 .river-theory[aria-pressed="true"] .river-theory-mark { color: #8b392e; border-color: #9b4b3a; transform: rotate(-5deg); }
 /* Scene novel. Only the text side carries ink, so the opposite half stays open to the illustration. */
-.river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) {
+.river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) {
   width: min(100%, 700px);
   margin: clamp(15px, 7vh, 84px) auto 16px 0;
   padding: clamp(22px, 3.3vw, 43px);
@@ -134,7 +134,7 @@
     linear-gradient(125deg, #102b3cf5, #102332f5 65%, #142831f3);
   box-shadow: 0 12px 40px #07141685, inset 0 0 0 5px #d6bf9010;
 }
-.river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) .river-heading {
+.river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) .river-heading {
   max-width: 25ch;
   font-size: clamp(1.8rem, 3.4vw, 2.8rem);
   line-height: 1.25;
@@ -159,7 +159,7 @@
   .river-board .river-prose { line-height: 1.79; }
   .river-board .river-lead { margin-bottom: .6rem; }
   .river-board .river-controls { margin-top: .8rem; }
-  .river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) { margin-top: clamp(18px, 10vh, 95px); padding: 19px; }
+  .river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) { margin-top: clamp(18px, 10vh, 95px); padding: 19px; }
 }
 @media (max-width: 390px) {
   .river-board .river-button { padding-inline: 11px; }
@@ -167,7 +167,7 @@
 @media (max-height: 650px) and (min-width: 701px) {
   .river-board .river-heading { font-size: 1.68rem; }
   .river-board .river-lead { margin-block: .25rem .5rem; }
-  .river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="opening"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) { margin-top: 4px; padding: 20px 26px; }
+  .river-board:is([data-phase="mode"], [data-phase="stop"], [data-phase="aftermath"], [data-phase="closing"], [data-phase="choice"], [data-phase="ending"], [data-phase="interlude"], [data-phase="epilogue"]) { margin-top: 4px; padding: 20px 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .river-board *, .river-board *::before, .river-board *::after { animation: none !important; transition: none !important; }
@@ -190,7 +190,7 @@
   box-shadow: 1px 3px 0 #948e78;
 }
 .river-board .river-fact h3 { margin: 0 0 .35rem; font: 800 1.12rem/1.4 var(--rt-title); color: #25453e; }
-.river-board .river-fact p { margin: .4rem 0; font: 540 .95rem/1.7 var(--rt-body); }
+.river-board .river-fact p { margin: .4rem 0; font: 540 1rem/1.7 var(--rt-body); }
 .river-board .river-fact nav { display: flex; gap: 5px 12px; flex-wrap: wrap; margin-top: .65rem; }
 .river-board .river-fact a {
   color: #264e4d;
@@ -203,7 +203,7 @@
 .river-theory[aria-pressed="true"] .river-theory-detail { color: #544335; }
 .river-board .river-reward { color: #e4c79b; font: 700 .92rem/1.5 var(--rt-body); }
 .river-board .river-outside { margin-top: .85rem; border-top: 1px solid #78897977; padding-top: .5rem; color: #2c3731; }
-.river-board .river-outside summary { cursor: pointer; color: #29493f; font-size: .95rem; font-weight: 730; }
+.river-board .river-outside summary { cursor: pointer; padding-block: .45rem; color: #29493f; font-size: .95rem; font-weight: 730; }
 .river-board .river-outside h4 { margin: .7rem 0 .22rem; }
 .river-board[data-phase="interlude"] { border-left-color: #89aaa0; }
 .river-board[data-phase="epilogue"] { border-left-color: #d28b74; }
@@ -282,6 +282,30 @@
 .proof-quote .proof-picture { width: 64px; height: auto; }
 .proof-quote strong { color: #883c2b; font-size: .88rem; }
 .proof-quote p { margin: .15em 0 0; font-size: 1rem; line-height: 1.6; }
+.proof-memory {
+  margin: 1.4rem 0;
+  border-block: 1px solid #dfc7977a;
+  font: 600 1.08rem/1.82 var(--rt-title);
+}
+.memory-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.memory-card {
+  margin: 0;
+  padding: 9px;
+  background: linear-gradient(115deg,#fef3d9,#f2dcb8);
+  border: 1px solid #c49d73;
+  border-radius: 5px;
+  color: #3b2b1c;
+  font: 500 1rem/1.65 var(--rt-body);
+}
+.memory-card img { display: block; width: 100%; aspect-ratio: 2; object-fit: cover; border-radius: 2px; }
+.memory-card figcaption { margin: .55rem .25rem .32rem; color: #8b392f; font: 750 .93rem/1.5 var(--rt-body); }
+.memory-card p { margin: .3rem .25rem; }
+.memory-voice { color: #ffdea2; }
+@media (max-width: 520px) {
+  .memory-pair { grid-template-columns: 1fr; gap: 10px; }
+  .memory-card img { float: left; width: 30%; aspect-ratio: 1; margin-right: .8rem; }
+  .memory-card figcaption { margin-top: 0; }
+}
 @media (max-width: 380px) {
   .proof-print { padding: 11px; }
   .proof-frame strong { font-family: var(--rt-body); }

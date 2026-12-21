@@ -56,6 +56,8 @@ for (const [moment, ending] of endings.entries()) {
   run.history.forEach(collect);
   const book = riverBook(keepBook(run));
   assert.equal(book.pages.length, 66);
+  assert.match(book.pages[0].body.join(''), /2026년 · 동네 도서관/);
+  assert.equal(book.pages.filter(page => page.body.join('').includes('나도 ‘모두’라고')).length, 1);
   assert.deepEqual(book.pages.slice(0, -1).filter(page => page.letter).map(page => page.letter), runLetters(run.history));
   assert.deepEqual(book.pages.at(-1).letter, letterFor(run.keptLetter, moment));
   assert.equal(book.pages.at(-1).year, 2026);
@@ -65,10 +67,15 @@ assert.equal(stored(COLLECTION).letters.length, 32);
 
 // Old books retain their original prose even when the album can recover their choices.
 const shelf = stored(BOOKS);
-for (const entry of shelf.books) delete entry.keptLetter;
+for (const entry of shelf.books) {
+  delete entry.keptLetter;
+  delete entry.hasFrame;
+}
 write(BOOKS, shelf);
 write(COLLECTION, null);
 assert.ok(riverBook().pages.every(page => !page.letter));
+assert.deepEqual(riverBook().pages[0].body, volumes[0].opening);
+assert.ok(riverBook().pages.every(page => !page.body.join('').includes('나도 ‘모두’라고')));
 assert.equal(riverLetters().length, 32);
 write(BOOKS, null);
 write(LAST, { edition: EDITION, result: { endingId: endings[0].id }, notes: [{ text: 9 }] });
