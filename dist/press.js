@@ -74,15 +74,15 @@ function home() {
   const journey = riverJourney();
   el('begin').querySelector('span').textContent = journey ? '이어서 플레이' : riverBooks().length ? '새로 플레이' : '첫 사건 시작';
   el('new-play').hidden = !journey;
-  el('other-start').textContent = journey ? '먼저 조작 연습하기' : '혼자 추리하기 · 잉크 도전';
+  el('other-start').textContent = journey ? '카드로 추리 연습하기' : '혼자 추리하기 · 잉크 도전';
   el('cover-place').textContent = journey
     ? journey.year + '년 · 사건 ' + journey.found + '/' + journey.total + ' 해결'
     : '1905년부터 광복까지 · 역사 추리 게임';
-  el('cover-question').textContent = journey?.title || '원고에서 사라진 이름, 누가 지웠을까?';
+  el('cover-question').textContent = journey?.title || '오래된 원고에 왜 이름을 쓰지 않았을까?';
   const earlier = journey && journey.total < caseCount;
   el('cover-control').textContent = journey
-    ? journey.next + (earlier ? ' 새 사건까지 보려면 ‘새로 플레이’로 ' + caseCount + '개 사건을 시작해.' : '')
-    : '너는 공책 속 ‘여백의 친구’야. 그림 속 사람들을 돕고 카드 두 장에서 단서를 찾아봐. 사건 ' + caseCount + '개를 풀면 네 책이 완성돼.';
+    ? journey.next + (earlier ? ' ‘새로 플레이’를 누르면 새로 추가된 사건까지 모두 ' + caseCount + '개를 처음부터 풀 수 있어.' : '')
+    : '너는 공책 속 ‘여백의 친구’야. 그림 카드 두 장에서 단서를 한 줄씩 찾아봐. 사건 ' + caseCount + '개를 풀면 네가 고른 이야기가 책이 돼.';
 }
 
 function openMap() {
@@ -98,8 +98,8 @@ function openMap() {
     if (game.dataset.mode === 'home') start();
   });
   const directions = tag('div');
-  directions.append(tag('strong', journey ? journey.title : '사라진 이름의 비밀을 찾아라'),
-    p(journey?.next || '한 사건마다 카드 두 장에서 한 줄씩 찾아. 사건 ' + total + '개를 풀면 내 책이 완성돼.'));
+  directions.append(tag('strong', journey ? journey.title : '이름이 빠진 까닭을 밝혀라'),
+    p(journey?.next || '사건마다 서로 다른 카드에서 단서를 한 줄씩 찾아봐. 사건 ' + total + '개를 풀면 네 책이 완성돼.'));
   summary.append(directions, go);
   body.append(summary);
   const route = tag('ol', undefined, 'case-route');
@@ -135,7 +135,7 @@ function openMap() {
   }
   const progress = '해결한 사건 ' + found + '/' + total + ' · ' + (journey?.score || 0) + '점';
   body.append(route, tag('p', progress + (found === total ? ' · 마지막 이야기를 담아 네 책을 완성해.' :
-    ' · 마지막에는 2026년의 독자에게 책이 닿아.'), 'route-goal'));
+    ' · 마지막에는 2026년의 윤슬이가 네 책을 읽어.'), 'route-goal'));
   if (journey) body.append(button('새로 플레이','reset-link',()=>confirmReplay(openMap)));
   go.focus({preventScroll:true});
 }
@@ -161,10 +161,10 @@ function finish(result) {
   }
   mode('result');scene(result.endingId === 'signed' ? 'today-signed' : 'today');
   const area=el('colophon');
-  const title=tag('h2','《여백의 사람들》 완간');title.id='colophon-title';title.tabIndex=-1;
+  const title=tag('h2','《여백의 사람들》 완성');title.id='colophon-title';title.tabIndex=-1;
   const actions=tag('div',undefined,'ending-actions');
   actions.append(button('내가 엮은 소설 읽기','primary',()=>openBook(result.bookId)),button('내 책장','ghost',()=>openArchive('books')),button('새로 플레이','ghost',()=>start()),button('표지로','ghost',home));
-  area.replaceChildren(tag('span','사건 '+result.total+'/'+result.total+' 해결 · '+result.score+'점','c-kicker'),title,p('「'+result.endingTitle+'」를 담은 한 권이 나왔다. 열두 살 은서가 그린 신발에서 오늘의 윤슬에게까지, 이번 판에서 만난 사람들의 이야기가 이어진다.'),actions);
+  area.replaceChildren(tag('span','사건 '+result.total+'/'+result.total+' 해결 · '+result.score+'점','c-kicker'),title,p('열두 살 은서가 그린 신발 한 짝을 기억해? 2026년의 윤슬이도 네 책에서 그 그림을 봤어. 네가 고른 결말 「'+result.endingTitle+'」도 함께 읽었지.'),actions);
   title.focus({preventScroll:true});
 }
 function start(entry='guided') {
@@ -205,8 +205,8 @@ function chooseStart() {
   const body=showDialog('어떻게 사건을 풀까?');
   const list=tag('div',undefined,'start-choices');
   for(const [id,title,description] of [
-    ['free','혼자 추리하기','두 문장을 모아 추리를 확인할 때까지 어떤 단서가 맞는지 알려 주지 않아. 몇 번이고 다시 해도 돼.'],
-    ['challenge','잉크 세 방울 도전','추리 확인에 실패하면 한 방울을 써. 세 방울을 다 쓰면 그 장부터 다시 도전해.']
+    ['free','혼자 추리하기','단서를 한 줄씩 고를 때는 맞았는지 알려 주지 않아. 두 단서와 추리를 함께 확인해 봐. 몇 번이든 다시 해도 돼.'],
+    ['challenge','잉크 세 방울 도전','추리가 틀리면 잉크가 한 방울 줄어. 같은 단서로 똑같이 추리하면 또 줄지는 않아. 세 방울을 다 쓰면 이번 장을 처음부터 다시 시작해.']
   ]) {
     const pick=button('','start-choice',()=>{library.close();start(id)});
     pick.dataset.startMode=id;
@@ -221,8 +221,9 @@ function showHelp() {
   const body=showDialog('게임 방법');
   const guide=tag('div',undefined,'help-practice');
   const heading=tag('h3','연습 · 종이별을 찾아라');
-  const instruction=p('이야기를 읽고 ‘단서 찾기’를 눌러. 그림 카드 두 장에서 한 줄씩 골라 두 줄에 모두 맞는 추리를 확인해 봐. 위쪽 ‘사건 이야기’를 누르면 언제든 다시 읽을 수 있어.');
-  const playScene=p('이야기에서 행동을 고르거나 그림을 눌러 인물을 도와줘. 사건을 풀면 마지막에 고른 행동에 따라 그림 쪽지가 도착해. 한 장을 책갈피로 끼워 두면 2026년의 윤슬이 발견해. 받은 쪽지는 기록 보관함의 ‘그림 쪽지’에서 다시 볼 수 있어. 도와주기는 건너뛰어도 돼.');
+  const instruction=p('이야기를 읽고 ‘단서 찾기’를 눌러. 서로 다른 그림 카드 두 장에서 단서를 한 줄씩 골라 봐. 두 단서에 모두 맞는 추리를 고르고 ‘내 추리 확인하기’를 눌러. 이야기가 기억나지 않으면 위쪽 ‘사건 이야기’를 다시 열어 봐.');
+  const playScene=p('공책에 글을 쓰고 남은 빈 곳을 ‘여백’이라고 해. 네가 그림 속 사람을 도와주면 사건을 푼 뒤에 그 사람이 여백에 쪽지를 남겨 줘. 바로 추리하고 싶을 때는 도와주기를 건너뛰어도 돼.');
+  const letters=p('받은 쪽지는 ‘기록 보관함’에서 다시 볼 수 있어. 마음에 드는 쪽지를 책갈피로 끼워 두면 2026년의 윤슬이가 발견해.');
   const exercise=tag('div',undefined,'help-exercise');
   const feedback=tag('p',undefined,'help-feedback');
   feedback.setAttribute('role','status');
@@ -237,7 +238,7 @@ function showHelp() {
     library.close();
     if(game.dataset.mode==='home') start();
   });
-  guide.append(instruction,playScene,heading,exercise,feedback,leave);body.append(guide);
+  guide.append(instruction,heading,exercise,feedback,leave,playScene,letters);body.append(guide);
 
   const steps=[
     {label:'첫 번째 카드 · 미나의 쪽지', question:'종이별을 어디에 넣었을까?', answers:[
@@ -246,9 +247,9 @@ function showHelp() {
     ]},
     {label:'두 번째 카드 · 준이의 쪽지', question:'그 봉투는 어디로 갔을까?', answers:[
       ['envelope-green','그 봉투를 초록 상자에 넣었어.'],
-      ['wood','상자는 나무로 만들었어.','상자의 재료를 알게 됐어. 봉투가 들어간 쪽은 어느 상자일까?']
+      ['wood','상자는 나무로 만들었어.','상자의 재료를 알게 됐어. 준이는 무슨 색 상자에 봉투를 넣었을까?']
     ]},
-    {label:'두 문장을 이으면', question:'종이별은 어느 상자 안에 있을까?', answers:[
+    {label:'두 단서로 추리하기', question:'종이별은 어느 상자 안에 있을까?', answers:[
       ['green','초록 상자'],
       ['red','빨간 상자','봉투가 들어간 상자의 색깔을 다시 살펴봐.']
     ]}
@@ -305,7 +306,7 @@ function rememberPage(id, page) {
 }
 function shelfContent() {
   const editions=riverBooks();
-  if(!editions.length) return [p('아직 책장이 비어 있다. 이야기를 끝까지 엮으면 내가 고른 기록과 결말이 한 권의 소설로 남는다.')];
+  if(!editions.length) return [p('아직 책장이 비어 있어. 마지막 사건을 풀고 결말을 고르면 네가 만든 소설이 여기에 꽂혀.')];
   const shelf=tag('ol',undefined,'edition-shelf');
   editions.forEach((edition,index)=>{
     const number=editions.length-index;
@@ -316,7 +317,7 @@ function shelfContent() {
     cover.setAttribute('aria-hidden','true');
     cover.dataset.ending=edition.endingId;
     const copy=tag('span',undefined,'edition-info');
-    const metadata='제'+number+'판 · '+edition.title+(edition.legacy?' · 이전 기록 복원본':'');
+    const metadata='제'+number+'판 · '+edition.title+(edition.legacy?' · 예전 기록으로 만든 책':'');
     copy.append(tag('small',metadata),tag('strong',edition.endingTitle),tag('span',mark>1?mark+'쪽부터 이어 읽기':'첫 쪽 펼치기'));
     open.append(cover,copy);item.append(open);shelf.append(item);
   });
@@ -404,13 +405,13 @@ function notesContent() {
   const nodes=[];
   const set=riverCollection();
   if(set.length) {
-    nodes.push(p('엮어 낸 기록 '+set.length+'/'+caseCount+'. 제목을 누르면 어떤 두 문장이 만났는지 다시 읽을 수 있다.'));
+    nodes.push(p('해결한 사건 '+set.length+'/'+caseCount+' · 제목을 누르면 네가 고른 두 단서와 추리를 다시 볼 수 있어.'));
     for(const n of set) {
       const row=tag('details',undefined,'notepage');
       row.append(tag('summary',n.title),p(n.text));nodes.push(row);
     }
-  } else nodes.push(p('아직 빈 기록첩이다. 서로 다른 카드의 문장 두 개로 하나의 해석을 엮으면 첫 쪽이 이곳에 남는다.'));
-  if(savedEndings.length) nodes.push(record('펴낸 마지막 쪽',savedEndings.map(id=>p(endings.find(e=>e.id===id).title))));
+  } else nodes.push(p('아직 기록첩이 비어 있어. 사건을 풀면 네가 고른 두 단서와 추리가 여기에 남아.'));
+  if(savedEndings.length) nodes.push(record('지금까지 고른 결말',savedEndings.map(id=>p(endings.find(e=>e.id===id).title))));
   if(riverActive()) nodes.push(button('새로 플레이','reset-link',()=>confirmReplay(()=>openArchive('notes'))));
   try {
     if (localStorage.getItem('egg-run-v1') || localStorage.getItem('margin-detectives-case-history-v1')) {
@@ -420,13 +421,13 @@ function notesContent() {
   return nodes;
 }
 function people() {
-  const nodes=[p('모란인쇄소와 인물들은 창작입니다. 인물이 사는 시대의 실제 사건은 역사 연표에서 확인할 수 있습니다.')];
+  const nodes=[p('모란인쇄소와 이 가족은 소설을 위해 지어냈어. 그 시대에 실제로 무슨 일이 있었는지는 ‘역사 연표’에서 볼 수 있어.')];
   for(const {file,name,label,bio} of portraitAlbum){
     const item=tag('article',undefined,'person');
     const picture=document.createElement('img');picture.src='./assets/'+file+'.webp';picture.alt='';picture.width=80;picture.height=95;
     const text=tag('div');text.append(tag('strong',name+' · '+label),p(bio));item.append(picture,text);nodes.push(item);
   }
-  nodes.push(record('인쇄소에서 쓰는 말',[p('활자는 글씨를 볼록하게 새긴 작은 금속 조각이다. 조판공은 활자를 한 줄씩 짠다. 교정쇄는 잘못된 곳을 고치려고 책을 내기 전에 먼저 찍어 본 종이다.')]));
+  nodes.push(record('인쇄소에서 쓰는 말',[p('글자 하나를 볼록하게 새긴 작은 금속 조각을 ‘활자’라고 해. 활자를 한 줄씩 나란히 놓아 글을 만드는 사람이 ‘조판공’이야. 잘못된 글자를 찾으려고 미리 찍어 본 종이는 ‘교정쇄’라고 불러.')]));
   return nodes;
 }
 function openArchive(section='notes',selected) {
@@ -440,7 +441,7 @@ function openArchive(section='notes',selected) {
   }
   body.append(tabs);
   if(section==='history') {
-    body.append(p('서장부터 광복까지, 이야기의 배경이 된 실제 사건입니다. 게임 속 가족의 말과 인쇄소 문서는 이 시대를 바탕으로 창작했습니다.'));
+    body.append(p('1905년 을사늑약부터 1945년 광복까지 실제로 일어난 일이야. 게임 속 가족의 대화와 쪽지는 당시의 역사를 바탕으로 지어냈어.'));
     for(const key of Object.keys(dates)){
       const row=tag('details',undefined,'notepage');
       row.open=selected===key;

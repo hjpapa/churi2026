@@ -35,8 +35,8 @@ export function packet(base, variant = 0) {
   return variant === 1 && base ? alternatePackets.get(base.id) || base : base;
 }
 export const perspective = {
-  type: { title: '조판공의 눈', verb: '단서 카드 한 장 찾기', text: '조판공이 단서가 숨은 그림 카드 한 장을 열어 줘.' },
-  voice: { title: '기록자의 귀', verb: '맞지 않는 추리 짚기', text: '다른 목격자들의 카드를 받아. 기록자가 틀린 추리 하나를 지워 줘.' }
+  type: { title: '조판공의 눈', verb: '단서 카드 한 장 찾기', text: '활자를 나란히 놓아 글을 만드는 조판공이 단서가 있는 카드 한 장을 열어 줘.' },
+  voice: { title: '기록자의 귀', verb: '틀린 추리 하나 지우기', text: '사람들의 말을 받아 적는 기록자가 틀린 추리 하나를 지워 줘. 이번 장의 첫 사건에는 다른 카드가 나와.' }
 };
 const memory = new Map();
 const unsaved = new Set();

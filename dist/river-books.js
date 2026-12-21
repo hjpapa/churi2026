@@ -88,7 +88,7 @@ export function notebook(run) {
     const chosen = perspective[run.perspectives[item.c]].title;
     const action = sceneAction(item.id, item.moment);
     if (action) note.text += '\n그림 속 내 선택 · ' + action.label;
-    note.text += '\n기록 경로 · ' + chosen;
+    note.text += '\n이번 장에서 고른 도움 · ' + chosen;
     return note;
   });
 }
@@ -104,8 +104,8 @@ export function riverNotes() {
 export const chapterArt = {
   ...Object.fromEntries(allVolumes.filter(v => !classicVolumes.some(old => old.year === v.year)).flatMap(v => v.puzzles
     .map(p => [caseYear(v, p), storyIllustration(p.id)]))),
-  1905: { image: './assets/press-1905.webp', alt: '늦가을 한성, 성문이 보이는 모란인쇄소에서 옥분이 붉은 실패 곁에 앉아 신문을 읽는다.' },
-  1910: { image: './assets/press-1910.webp', alt: '벽보 앞에 사람들이 모인 늦여름, 옥분이 어린 은서와 마주 보고 붉은 실이 감긴 실패를 함께 쥔다.' },
+  1905: { image: './assets/press-1905.webp', alt: '늦가을 한성, 성문이 보이는 모란인쇄소에서 옥분이 빨간 실이 감긴 나무통 옆에서 신문을 읽는다.' },
+  1910: { image: './assets/press-1910.webp', alt: '벽보 앞에 사람들이 모인 늦여름, 옥분이 어린 은서와 마주 보고 붉은 실이 감긴 나무통을 함께 쥔다.' },
   1919: { image: './assets/print.webp', alt: '1919년 모란인쇄소, 만세 행렬이 지나는 문가에서 은서가 손끝에 집은 활자를 들여다본다.' },
   1929: { image: './assets/school.webp', alt: '1929년 광주 재봉방의 재봉틀과 봉투 뒤로, 담장을 따라 걷는 여학생들이 창밖에 보인다.' },
   1942: { image: './assets/archive-historical.webp', alt: '1942년 오후, 활자판에 햇살이 비치고 다정이 창가에서 붉은 실로 묶은 공책에 글을 쓴다.' },
@@ -126,12 +126,12 @@ export function chapterOpening(volumes, c, paths) {
 
 export function modernBody(page, paths, firstAction) {
   const beginning = {
-    'red-knot': '맨 앞장에 붙은 봉투 그림을 지우가 짚었다. “이 매듭, 당기면 풀리겠다.” 윤슬이 실끝을 따라 손가락을 움직였다. 옥분이 돌려주고 싶었던 두 글자, ‘우리’가 거기 있었다.',
-    'warm-bag': '지우가 책 첫머리의 군밤 봉투 그림을 보더니 눈을 감고 검지로 윤슬의 손바닥에 글씨를 썼다. “우…… 리.” 두 글자를 다 맞힌 윤슬이 손을 꼭 쥐었다.'
+    'red-knot': '지우가 맨 앞장에 붙은 봉투 그림을 가리켰다. “이 매듭, 당기면 풀리겠다.” 윤슬이 손가락으로 빨간 실을 따라가 보았다. 실 끝에 옥분이 간직해 둔 두 글자가 보였다. ‘우리’.',
+    'warm-bag': '지우가 책 첫머리의 군밤 봉투 그림을 보더니 윤슬에게 눈을 감으라고 했다. “무슨 글자인지 맞혀 봐.” 지우가 윤슬의 손바닥에 손가락으로 글씨를 썼다. “우…… 리!” 윤슬이 웃으며 지우의 손을 꼭 잡았다.'
   }[paths[0]];
   const handprint = [
     '“잠깐, 이건 뭐야?” 지우가 그림 속 신문 양쪽의 까만 쉼표를 가리켰다. 윤슬이 한쪽에 손끝을 댔다. 지우가 맞은편에 손끝을 대자 둘은 동시에 알았다. “누가 같이 잡아 줬구나!”',
-    '지우가 작업대에서 빨간 실패를 집어 책 위에 올렸다. “이러면 두 손이 다 비어.” 윤슬은 웃었다. 신문이 날아가던 그림 속에서 누군가가 꼭 그렇게 해 주었다.'
+    '바람에 책장이 넘어가려 하자 지우가 작업대에서 빨간 실이 감긴 나무통을 집어 책 위에 올렸다. “이제 손으로 안 눌러도 돼.” 윤슬이 그림 속 신문을 가리켰다. “이 아이도 누가 그렇게 도와줬대!”'
   ][firstAction];
   const echoes = [beginning, handprint, pathEchoes[paths.at(-1)]].filter(Boolean);
   return [page.body[0], ...echoes, ...page.body.slice(1)];

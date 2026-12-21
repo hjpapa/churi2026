@@ -34,14 +34,14 @@ function nextMove(run) {
   if (run.phase !== 'puzzle') {
     const actions = {
       mode: '첫 사건을 시작할 방법을 골라.',
-      opening: '이번 장에서 쓸 도움을 하나 골라.',
+      opening: '이번 장에서 누구에게 도움을 받을지 골라 봐.',
       stop: '다시 도전하거나 이야기 모드로 이어 가자.',
       aftermath: '밝혀낸 이야기를 읽고 다음 장면을 열어 봐.',
       interlude: run.page < 0 ? '누구의 이야기를 따라갈지 골라.' : '선택한 이야기를 이어서 읽어 봐.',
       closing: run.chapter === volumes.length - 1 ? '마지막 원고를 펼쳐 봐.' : '다음 시대로 넘어가자.',
       choice: '마지막에 어떤 이야기를 남길지 골라.',
       ending: '오늘날의 이야기를 펼쳐 봐.',
-      epilogue: '마지막 장을 읽고 네 책을 완성해.'
+      epilogue: '2026년의 이야기를 읽고 ‘이 이야기로 책 완성하기’를 눌러.'
     };
     return actions[run.phase];
   }
@@ -53,14 +53,14 @@ function nextMove(run) {
   if (run.step === 'theories') {
     if (triedBefore(run)) {
       return run.theory === puzzle.solution.option
-        ? '추리는 맞아. ‘바꾸기’를 눌러 다른 단서를 찾아봐.'
+        ? '추리는 맞아. 단서 옆의 ‘바꾸기’를 눌러 다른 문장을 찾아봐.'
         : '두 단서를 다시 읽고 다른 추리를 골라 봐.';
     }
-    return run.theory ? '고른 내용이 두 단서와 맞으면 ‘내 추리 확인하기’를 눌러.' : '두 단서에 모두 맞는 추리 하나를 골라.';
+    return run.theory ? '고른 내용이 두 단서와 맞으면 ‘내 추리 확인하기’를 눌러.' : '두 단서를 모두 설명할 수 있는 추리를 하나 골라 봐.';
   }
   if (run.pins.length === 2) return '아래에서 ‘두 단서로 추리하기’를 누르거나 ‘바꾸기’로 단서를 바꿔 봐.';
   if (run.card) {
-    if (run.pins.some(pin => pin.card === run.card)) return '이미 담은 카드야. 문장을 바꾸거나 ‘다른 카드 보기’를 눌러 봐.';
+    if (run.pins.some(pin => pin.card === run.card)) return '이미 이 카드에서 단서를 골랐어. 다른 문장을 고르거나 ‘다른 카드 보기’를 눌러 봐.';
     return '단서가 될 문장 한 줄을 눌러 봐.';
   }
   if (!run.history.length && run.assisted) {
@@ -68,7 +68,7 @@ function nextMove(run) {
     const card = puzzle.cards.find(item => item.id === wanted?.card);
     if (card) return (run.pins.length ? '한 줄을 찾았어! 이제 ' : '먼저 ') + '〈' + card.title + '〉 카드를 눌러 봐.';
   }
-  return run.pins.length ? '다른 카드에서 단서 한 줄을 더 찾아봐.' : '서로 다른 카드 두 장에서 한 줄씩 찾아. 먼저 그림 카드를 눌러 봐.';
+  return run.pins.length ? '다른 카드에서 단서 한 줄을 더 찾아봐.' : '그림 카드를 한 장 열고 단서가 될 문장을 골라 봐.';
 }
 
 // Derive the cover, route and live instruction from the same saved investigation.
@@ -249,16 +249,16 @@ export function startRiver(api, entry = 'guided') {
   }
 
   function mode(board) {
-    heading(board, '첫 장을 열기 전에', '어느 판으로 엮을까');
-    board.append(paragraphs('river-prose', ['어떤 방법을 골라도 같은 이야기를 따라간다. 한 번 엮은 기록은 다음 판에도 보관함에 남는다. 인물의 말과 쪽지는 창작 기록이며, 각 장이 끝나면 실제 역사 자료를 펼쳐 볼 수 있다.']));
+    heading(board, '첫 장을 열기 전에', '어떻게 사건을 풀까?');
+    board.append(paragraphs('river-prose', ['어떤 방법을 골라도 같은 이야기를 읽을 수 있어. 해결한 사건은 새로 시작해도 기록 보관함에 남아. 인물의 말과 쪽지는 지어낸 이야기야. 각 장이 끝나면 실제 역사 자료도 볼 수 있어.']));
     const rack = elem('div', 'river-theories river-perspectives');
     function choose(id) { run.mode = id; run.assisted = false; transition('opening'); }
-    rack.append(choiceCard('mode-guided', 'river-theory', 'Ⅰ', '첫 사건 함께 풀기', '카드를 펼쳐 첫 단서부터 함께 찾아본다.', () => {
+    rack.append(choiceCard('mode-guided', 'river-theory', 'Ⅰ', '첫 사건 함께 풀기', '어떤 카드를 먼저 열면 좋을지 알려 줄게.', () => {
       const seed = run.seed;
       Object.assign(run, newRun('guided'), { seed, prologue: Boolean(run.prologue), expanded: Boolean(run.expanded) });
       transition('puzzle');
-    }), choiceCard('mode-story', 'river-theory', 'Ⅱ', '혼자 추리하기', '기록과 해석을 몇 번이고 고쳐 엮는다. 읽는 데에는 시간 제한이 없다.', () => choose('story')),
-      choiceCard('mode-challenge', 'river-theory', 'Ⅲ', '초판 도전', '잉크 세 방울로 초판을 엮는다. 연결이 어긋날 때마다 한 방울. 다 쓰면 그 장의 처음부터 다시 짤 수 있다.', () => choose('challenge')));
+    }), choiceCard('mode-story', 'river-theory', 'Ⅱ', '혼자 추리하기', '두 단서와 추리를 함께 확인해 봐. 몇 번이든 다시 도전할 수 있어.', () => choose('story')),
+      choiceCard('mode-challenge', 'river-theory', 'Ⅲ', '잉크 세 방울 도전', '추리가 틀리면 잉크가 한 방울 줄어. 세 방울을 다 쓰면 이번 장을 처음부터 다시 시작해.', () => choose('challenge')));
     board.append(rack);
   }
 
@@ -266,7 +266,7 @@ export function startRiver(api, entry = 'guided') {
     heading(board, chapterLabel(), vol().title);
     board.append(scenePlate(chapterArt[vol().year]));
     board.append(paragraphs('river-prose', chapterOpening(volumes, run.chapter, run.paths)));
-    board.append(elem('p', 'river-prompt', '이번 장에서 누구의 솜씨를 빌릴까? 두 사건을 통틀어 한 번 쓸 수 있어.'));
+    board.append(elem('p', 'river-prompt', '누구에게 도움을 받을까? 이번 장에는 사건이 두 개야. 도움은 둘 중 한 사건에서 한 번만 쓸 수 있어.'));
     const picks = elem('div', 'river-theories river-perspectives');
     Object.entries(perspective).forEach(([id, item], i) => {
       picks.append(choiceCard('take-' + id, 'river-theory', ['눈', '귀'][i], item.verb, item.text, () => {
@@ -302,7 +302,7 @@ export function startRiver(api, entry = 'guided') {
     const previous = run.pins.findIndex(pin => pin.card === card.id);
     if (previous < 0 && run.pins.length === 2) {
       scrollTarget = '.case-pins';
-      return refresh('두 문장을 다 골랐어. 아래에서 바꿀 단서를 먼저 눌러 봐.', 'tap');
+      return refresh('단서가 두 개 다 찼어. 아래에서 바꾸고 싶은 단서 옆의 ‘바꾸기’를 눌러 봐.', 'tap');
     }
     if (run.assisted && !isProof(choice)) {
       scrollTarget = '.case-lines .river-message';
@@ -394,13 +394,13 @@ export function startRiver(api, entry = 'guided') {
       run.card = ref.card;
       run.step = 'sources';
       moveHead = true;
-      refresh('조판공이 이 카드를 찾아냈어. 필요한 문장을 골라 봐.', 'clue', 'hint');
+      refresh('조판공이 단서가 있는 카드를 찾아줬어. 두 문장 중 하나를 골라 봐.', 'clue', 'hint');
     } else {
       const excluded = crossedOut();
       const other = shuffled(p.options.filter(item => item.id !== p.solution.option && item.id !== excluded), run.seed, salt() + 307)[0];
       run.powers[run.chapter] = { puzzle: run.puzzle, option: other.id };
       if (run.theory === other.id) run.theory = null;
-      refresh('기록자가 추리 하나를 지웠어. ' + other.feedback, 'clue', 'hint');
+      refresh('기록자가 틀린 추리 하나를 지웠어. ' + other.feedback, 'clue', 'hint');
     }
   }
 
@@ -422,7 +422,7 @@ export function startRiver(api, entry = 'guided') {
     scrollTarget = '.river-message.is-feedback';
     if (!recordFailure(run)) {
       const reminder = run.mode === 'challenge' ? ' 잉크는 줄지 않았어.' : '';
-      return refresh('이미 해 본 추리야.' + reminder + ' 추리나 단서를 하나 바꿔 봐.');
+      return refresh('같은 단서로 이미 해 본 추리야.' + reminder + ' 추리나 단서를 하나 바꿔 봐.');
     }
     if (run.mode === 'challenge') {
       if (!run.ink) return transition('stop', 'miss');
@@ -431,8 +431,8 @@ export function startRiver(api, entry = 'guided') {
     refresh(text, 'miss');
   }
   function checkpoint(board) {
-    heading(board, chapterLabel() + ' · 초판 도전', '한 판의 잉크를 다 썼다');
-    board.append(paragraphs('river-prose', ['잉크병 바닥이 보인다. 다시 시작하면 이번 장의 점수와 추리 차례가 처음으로 돌아간다. 지난 장의 점수와 보관함에 모은 기록은 간직한다.']));
+    heading(board, chapterLabel() + ' · 잉크 세 방울 도전', '잉크를 세 방울 다 썼어!');
+    board.append(paragraphs('river-prose', ['이번 장의 첫 사건부터 다시 시작해 보자. 이번 장에서 얻은 점수만 사라져. 이전 장의 점수와 보관함에 모은 기록은 그대로 남아.']));
     function retry(mode) {
       const file = packet(vol().puzzles[0], run.files[run.chapter]);
       const oldOrder = shuffled(file.cards, run.seed, run.chapter * 1049 + 67).map(c => c.id).join('|');
@@ -459,22 +459,22 @@ export function startRiver(api, entry = 'guided') {
       transition('opening');
     }
     board.append(controls(control('retry-chapter', '새 잉크로 이 장 재도전', () => retry('challenge'), 'is-primary'),
-      control('continue-story', '이야기 모드로 이 장 다시 열기', () => retry('story'), 'is-subtle')));
+      control('continue-story', '잉크 걱정 없이 다시 도전하기', () => retry('story'), 'is-subtle')));
   }
   function synthesize() {
     if (run.phase !== 'puzzle' || run.history.length !== chapterCountBefore(volumes, run.chapter) + run.puzzle) return;
-    if (run.pins.length !== 2) return refresh('서로 다른 기록에서 한 줄씩, 단서 두 개를 먼저 끼워 보자.');
+    if (run.pins.length !== 2) return refresh('서로 다른 카드 두 장에서 단서를 한 줄씩 골라 봐.');
     const opt = puzzle().options.find(item => item.id === run.theory);
-    if (!opt) return refresh('두 기록을 잇는 해석을 하나 골라 보자.');
+    if (!opt) return refresh('두 단서에 모두 맞는 추리를 하나 골라 봐.');
     if (run.theory !== puzzle().solution.option) {
       focusKey = 'theory-' + run.theory;
-      return failedConnection(opt.feedback + ' 단서는 그대로 있어. 다른 추리를 골라 다시 연결해 봐.');
+      return failedConnection(opt.feedback + ' 고른 단서는 그대로야. 다른 추리를 골라 봐.');
     }
     if (!run.pins.every(isProof)) {
       const matched = run.pins.filter(isProof).length;
       focusKey = 'to-sources';
-      return failedConnection(matched ? '추리는 말이 돼. 단서 한 줄은 뒷받침하지만 다른 한 줄이 어긋나. 「카드 다시 보기」를 눌러 단서 한 줄을 바꿔 봐.'
-        : '추리는 말이 돼. 다만 두 문장으로는 아직 설명하기 어려워. 「카드 다시 보기」에서 근거를 다시 찾아보자.');
+      return failedConnection(matched ? '추리는 맞았어! 두 단서 중 한 줄만 이 추리와 맞아. ‘카드 다시 보기’를 눌러 다른 한 줄을 찾아봐.'
+        : '추리는 맞았어! 하지만 두 문장 모두 이 추리의 근거로 쓰기 어려워. ‘카드 다시 보기’를 눌러 단서를 새로 골라 봐.');
     }
     const nextStreak = run.tries ? 0 : streak() + 1;
     const variant = Number(run.files[run.chapter] === 1 && alternatePackets.has(puzzle().id));
@@ -490,7 +490,7 @@ export function startRiver(api, entry = 'guided') {
     const excluded = crossedOut();
     theories().forEach((opt, i) => {
       const ruledOut = opt.id === excluded || (use()?.puzzle === run.puzzle && use()?.option === opt.id);
-      const reason = opt.id === excluded ? '군밤 봉지로 지운 추리' : '기록자가 제외한 추리';
+      const reason = opt.id === excluded ? '군밤 봉지 덕분에 지운 오답' : '기록자가 지운 오답';
       const chosen = run.theory === opt.id;
       const b = choiceCard('theory-' + opt.id, 'river-theory' + (ruledOut ? ' is-muted' : ''),
         chosen ? '✓' : String(i + 1), opt.text, ruledOut ? reason : '', () => {
@@ -673,7 +673,7 @@ export function startRiver(api, entry = 'guided') {
       const exchange = paragraphs('talk-lines', conversationLines(item.id));
       exchange.tabIndex = -1;
       exchange.setAttribute('role', 'status');
-      aside.append(exchange, elem('small', '', '이 대화를 내 책에 담았어.'));
+      aside.append(exchange, elem('small', '', '이 대화를 네 책에 담았어.'));
     } else {
       const askButton = control('ask-person', '“' + ask + '”', () => {
         item.asked = true;
@@ -682,7 +682,7 @@ export function startRiver(api, entry = 'guided') {
         panel.querySelector('.talk-lines')?.focus({preventScroll: true});
       }, 'is-subtle');
       askButton.setAttribute('aria-label', person + '에게 묻기. ' + ask);
-      aside.append(askButton, elem('small', '', '질문을 누르면 대화가 내 책에 남아.'));
+      aside.append(askButton, elem('small', '', '질문을 누르면 대화가 네 책에 남아.'));
     }
     return aside;
   }
@@ -700,7 +700,7 @@ export function startRiver(api, entry = 'guided') {
     const letter = letterFor(item.id, item.moment);
     if (letter) board.append(letterReward(letter, run.keptLetter === item.id, button, keepLetter));
     board.append(conversation(item));
-    board.append(elem('p', 'river-reward', '책에 담은 사건 ' + run.history.length + '/' + total + ' · +' + item.points + '점' + (item.streak > 1 ? ' · ' + item.streak + '연속' : '')));
+    board.append(elem('p', 'river-reward', '책에 담은 사건 ' + run.history.length + '/' + total + ' · +' + item.points + '점' + (item.streak > 1 ? ' · ' + item.streak + '개 연속 해결' : '')));
     const more = run.puzzle + 1 < vol().puzzles.length;
     board.append(controls(control('after-next', more ? '다음 장면 · ' + interludes[run.chapter].title : '이 장의 마지막 쪽 읽기', () => {
       if (more) { run.page = -1; transition('interlude'); }
@@ -721,7 +721,7 @@ export function startRiver(api, entry = 'guided') {
       heading(board, chapterLabel() + ' · 기록 사이', story.title);
       board.append(scenePlate(story.image && story.alt ? story : chapterArt[vol().year]));
       board.append(paragraphs('river-prose', story.opening));
-      board.append(elem('p', 'river-prompt', '누구를 따라갈까? 둘 다 읽어 봐도 돼. 마지막에 고른 이야기가 내 책에 남아.'));
+      board.append(elem('p', 'river-prompt', '누구를 따라갈까? 두 이야기를 다 읽어 봐도 돼. 마지막에 고른 이야기만 네 책에 실려.'));
       const choices = elem('div', 'river-theories river-interlude-paths');
       story.paths.forEach((item, i) => {
         choices.append(choiceCard('path-' + item.id, 'river-theory', String(i + 1), item.label, item.reward || item.person, () => {
@@ -738,7 +738,7 @@ export function startRiver(api, entry = 'guided') {
     board.append(paragraphs('river-prose', page.body));
     if (lastPage) board.append(elem('p', 'river-parting', story.parting));
     if (lastPage && path.reward) board.append(elem('p', 'river-reward', path.reward));
-    const next = vol() === allVolumes[0] ? '이 도움을 받고 1910년으로' : '이 이야기로 다음 사건 시작';
+    const next = vol() === allVolumes[0] ? '도움을 받고 1910년으로' : '이 이야기를 고르고 다음 사건으로';
     const actions = [lastPage ? control('path-continue', next, () => {
       run.puzzle++;
       run.page = -1;
@@ -746,7 +746,7 @@ export function startRiver(api, entry = 'guided') {
       run.story = { open: true, page: 0 };
       transition('puzzle');
     }, 'is-primary') : control('path-next', '다음 쪽', () => turnTo(run.page + 1), 'is-primary')];
-    if (run.page > 0) actions.push(control('path-prev', '앞쪽 다시 읽기', () => turnTo(run.page - 1), 'is-subtle'));
+    if (run.page > 0) actions.push(control('path-prev', '이전 쪽', () => turnTo(run.page - 1), 'is-subtle'));
     actions.push(control('path-change', '다른 인물의 이야기', () => turnTo(-1), 'is-subtle'));
     board.append(controls(...actions));
   }
@@ -762,8 +762,8 @@ export function startRiver(api, entry = 'guided') {
     }, 'is-primary')));
   }
   function choices(board) {
-    heading(board, '마지막 원고', '무엇을 남길까');
-    board.append(elem('p', 'river-prompt', '기록을 잇는 일은 끝났다. 이제 네가 남길 마지막 쪽을 고르자.'));
+    heading(board, '마지막 원고', '이 이야기를 어떻게 전할까?');
+    board.append(elem('p', 'river-prompt', '사건을 모두 풀었어! 이제 다정이가 이웃들에게 이야기를 들려줄 방법을 골라 봐.'));
     const rack = elem('div', 'river-endings river-theories');
     endings.forEach((item, i) => {
       rack.append(choiceCard('end-' + item.id, 'river-theory', String(i + 1), item.title, item.choice, () => {
@@ -777,9 +777,9 @@ export function startRiver(api, entry = 'guided') {
     const end = endings.find(item => item.id === run.ending);
     const path = run.perspectives.map((id, i) => volumes[i].year + ' · ' + perspective[id].title).join('  /  ');
     heading(board, '마지막 쪽 · 선택한 결말', end.title);
-    board.append(paragraphs('river-prose', end.body), elem('p', 'river-reward', '나의 기록 경로 · ' + path));
-    board.append(controls(control('read-epilogue', '오늘에 닿은 다음 쪽', () => transition('epilogue', 'paper'), 'is-primary'),
-      control('revise-ending', '다른 마지막 쪽 살펴보기', () => transition('choice'), 'is-subtle')));
+    board.append(paragraphs('river-prose', end.body), elem('p', 'river-reward', '장마다 고른 도움 · ' + path));
+    board.append(controls(control('read-epilogue', '2026년의 윤슬이 만나기', () => transition('epilogue', 'paper'), 'is-primary'),
+      control('revise-ending', '다른 결말 살펴보기', () => transition('choice'), 'is-subtle')));
   }
   function epilogue(board) {
     const end = endings.find(item => item.id === run.ending);
@@ -798,7 +798,7 @@ export function startRiver(api, entry = 'guided') {
       dispose();
       api.sfx('win');
       api.finish(result);
-    }, 'is-primary'), control('return-ending', '앞쪽 다시 읽기', () => transition('ending', 'paper'), 'is-subtle')));
+    }, 'is-primary'), control('return-ending', '1945년 결말 다시 읽기', () => transition('ending', 'paper'), 'is-subtle')));
   }
   function render() {
     if (!alive) return;

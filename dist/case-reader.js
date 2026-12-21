@@ -129,7 +129,7 @@ function addSceneInteraction(board, plate, leaf, { art, button, moment, date, pl
     title.textContent = saved ? '내 선택 · ' + saved.label : '그림 속에서 돕기';
     visit.dataset.kept = String(Boolean(saved));
     buttons.forEach((pick, i) => pick.setAttribute('aria-pressed', String(i === moment)));
-    const hint = saved ? '사건을 풀면 네게 쓴 그림 쪽지가 도착해.' : '도와주면 그림 쪽지를 받을 수 있어. 그냥 읽어도 좋아.';
+    const hint = saved ? '사건을 풀면 네가 도와준 사람이 그림 쪽지를 보내 줄 거야.' : '도와주면 그림 쪽지를 받을 수 있어. 그냥 읽어도 좋아.';
     answer.replaceChildren(part('small', '', hint));
     if (saved) answer.prepend(part('p', '', saved.memory));
   }
@@ -149,7 +149,7 @@ function addSceneInteraction(board, plate, leaf, { art, button, moment, date, pl
     const head = part('h3', 'scene-invitation', prompt);
     head.tabIndex = -1;
     head.id = 'scene-invitation';
-    const hint = part('p', 'scene-hint', '그림의 번호나 아래 행동을 눌러 봐.');
+    const hint = part('p', 'scene-hint', '그림에 표시된 번호를 누르거나 아래에서 행동을 골라 봐.');
     const controls = part('div', 'scene-options');
     const exchange = part('div', 'scene-response');
     exchange.setAttribute('role', 'status');
@@ -191,7 +191,7 @@ function addSceneInteraction(board, plate, leaf, { art, button, moment, date, pl
         mark.setAttribute('aria-hidden', 'true');
         exchange.replaceChildren(mark, part('p', '', kept.memory));
       } else {
-        exchange.append(part('small', '', '어느 쪽을 해도 좋아. 인물을 도우면 네게 쓴 쪽지를 받을 수 있어.'));
+        exchange.append(part('small', '', '어느 쪽을 골라도 좋아. 도와준 사람에게서 그림 쪽지가 올 거야.'));
       }
     }
     update();

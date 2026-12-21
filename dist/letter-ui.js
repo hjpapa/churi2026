@@ -26,7 +26,7 @@ export function letterReward(letter, kept, button, onKeep) {
   const wrap = elem('section', 'letter-reward');
   const memory = elem('details', 'letter-memory');
   memory.append(elem('summary', '', '내가 한 일 · ' + letter.action.label),
-    elem('p', 'scene-kept', '내가 남긴 한 줄 · ' + letter.action.memory));
+    elem('p', 'scene-kept', letter.action.memory));
   const row = elem('div', 'letter-tools');
   const tip = elem('span', '');
   tip.setAttribute('role', 'status');
@@ -38,7 +38,7 @@ export function letterReward(letter, kept, button, onKeep) {
   function update() {
     toggle.setAttribute('aria-pressed', String(kept));
     toggle.textContent = kept ? '책갈피 빼기' : '책갈피로 끼우기';
-    tip.textContent = kept ? '이 쪽지가 2026년의 윤슬에게 닿아.' : '마음에 드는 한 장을 2026년에 보낼 수 있어.';
+    tip.textContent = kept ? '2026년의 윤슬이가 이 쪽지를 발견할 거야.' : '한 장을 골라 두면 2026년의 윤슬이가 읽게 돼.';
   }
   update();
   row.append(toggle, tip);
@@ -49,7 +49,7 @@ export function letterReward(letter, kept, button, onKeep) {
 // Use the same discovery in the playable ending and the printed book.
 export function discoveredLetter(letter) {
   const wrap = elem('aside', 'letter-discovery');
-  wrap.append(elem('p', 'letter-found', '책장을 넘기자 그림 쪽지 한 장이 윤슬의 무릎에 톡 떨어졌다.'),
+  wrap.append(elem('p', 'letter-found', '윤슬이 책장을 넘기자 그림 쪽지 한 장이 무릎 위로 톡 떨어졌다.'),
     letterSheet(letter), elem('p', 'letter-echo', letter.echo));
   return wrap;
 }
@@ -96,7 +96,7 @@ export function letterAlbum(letters) {
     album.append(elem('p', '', '아직 쪽지가 없어. 사건 이야기에서 그림 속 인물을 도와줘. 그 사건을 풀면 네게 쓴 쪽지가 여기 도착해.'));
     return album;
   }
-  album.append(elem('p', '', '모은 그림 쪽지 ' + letters.length + '장 · 다른 행동을 고르면 같은 사람에게서 또 다른 답장이 와.'));
+  album.append(elem('p', '', '모은 그림 쪽지 ' + letters.length + '장 · 다음 판에서 다른 행동을 고르면 새로운 답장이 와.'));
   const groups = new Map();
   for (const letter of letters) {
     if (!groups.has(letter.id)) {
