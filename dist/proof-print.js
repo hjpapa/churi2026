@@ -1,10 +1,5 @@
+import { elem as piece } from './elements.js';
 // The printed page uses the same witnesses and lines that the player connected.
-function piece(tag, className, text) {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text) node.textContent = text;
-  return node;
-}
 
 function thumbnail(puzzleId, cardId) {
   const picture = piece('img', 'proof-picture');

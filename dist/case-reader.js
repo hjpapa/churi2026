@@ -1,14 +1,8 @@
+import { elem as part } from './elements.js';
 import { scenes, sceneAction } from './scene-actions.js';
 
 export function storyIllustration(id) {
   return { image: './assets/story-' + id + '.webp', alt: scenes[id].alt, portrait: id };
-}
-
-function part(tag, className, text) {
-  const node = document.createElement(tag);
-  node.className = className;
-  if (text) node.textContent = text;
-  return node;
 }
 
 export function renderCaseReader(board, options) {
@@ -24,8 +18,6 @@ export function renderCaseReader(board, options) {
   const caption = part('figcaption', 'story-location');
   caption.append(part('span', 'story-date', date), part('span', 'story-place', place));
   plate.append(image);
-  addSceneInteraction(board, plate, options);
-  plate.append(caption);
 
   const leaf = part('article', 'story-leaf');
   const top = part('header', 'story-top');
@@ -54,7 +46,10 @@ export function renderCaseReader(board, options) {
     const question = part('div', 'story-question');
     question.append(part('span', '', '이번 사건'), part('strong', '', current.question));
     leaf.append(question);
-  } else if (number === 1) {
+  }
+  addSceneInteraction(board, plate, leaf, options);
+  plate.append(caption);
+  if (!current.question && number === 1) {
     leaf.append(part('p', 'story-credit', '실제 역사를 바탕으로 인쇄소 가족과 이웃의 이야기를 지었어.'));
   }
 
@@ -94,7 +89,7 @@ export function renderCaseReader(board, options) {
 }
 
 // A player can visit the full painting without losing the page or any pinned evidence.
-function addSceneInteraction(board, plate, { art, button, moment, date, place, sfx, onMoment }) {
+function addSceneInteraction(board, plate, leaf, { art, button, moment, date, place, sfx, onMoment, page, pages, number }) {
   const { actions, prompt } = scenes[art.portrait];
   const visit = button('scene-open', 'scene-visit', open);
   const badge = part('span', 'scene-badge');
@@ -104,12 +99,41 @@ function addSceneInteraction(board, plate, { art, button, moment, date, place, s
   badge.append(star, title);
   visit.append(badge);
   visit.setAttribute('aria-haspopup', 'dialog');
-  function badgeText() {
+  // The text and the enlarged illustration share the same choice, sound and save.
+  const direct = part('section', 'story-invite');
+  const choices = part('div', 'story-acts');
+  const answer = part('div', 'story-effect');
+  answer.setAttribute('role', 'status');
+  direct.setAttribute('aria-label', '그림 속에서 돕기');
+  const buttons = actions.map((action, i) => {
+    const pick = part('button', 'story-act', action.label);
+    pick.type = 'button';
+    pick.addEventListener('click', () => {
+      select(i);
+      direct.scrollIntoView?.({ block: 'nearest' });
+    });
+    return pick;
+  });
+  choices.append(...buttons);
+  direct.append(part('strong', '', prompt), choices, answer);
+  if (number === 1 || page === pages.length - 1) leaf.append(direct);
+
+  function select(index) {
+    moment = index;
+    onMoment(index);
+    sfx(actions[index].sound);
+    showChoice();
+  }
+  function showChoice() {
     const saved = sceneAction(art.portrait, moment);
     title.textContent = saved ? '내 선택 · ' + saved.label : '그림 속에서 돕기';
     visit.dataset.kept = String(Boolean(saved));
+    buttons.forEach((pick, i) => pick.setAttribute('aria-pressed', String(i === moment)));
+    const hint = saved ? '사건을 풀면 네게 쓴 그림 쪽지가 도착해.' : '도와주면 그림 쪽지를 받을 수 있어. 그냥 읽어도 좋아.';
+    answer.replaceChildren(part('small', '', hint));
+    if (saved) answer.prepend(part('p', '', saved.memory));
   }
-  badgeText();
+  showChoice();
   plate.append(visit);
 
   function open() {
@@ -149,10 +173,7 @@ function addSceneInteraction(board, plate, { art, button, moment, date, place, s
         target.dataset.choice = String(i);
         target.setAttribute('aria-label', n + ' · ' + action.label);
         target.addEventListener('click', () => {
-          moment = i;
-          onMoment(i);
-          badgeText();
-          sfx(action.sound);
+          select(i);
           update();
           exchange.scrollIntoView?.({ block: 'nearest' });
         });
@@ -165,12 +186,12 @@ function addSceneInteraction(board, plate, { art, button, moment, date, place, s
       const kept = sceneAction(art.portrait, moment);
       pairs.forEach((pair, i) => pair.forEach(b => b.setAttribute('aria-pressed', String(i === moment))));
       if (kept) {
-        hint.textContent = '마지막에 고른 행동이 네 책에 남아.';
+        hint.textContent = '사건을 풀면 마지막에 고른 행동에 맞춰 그림 쪽지가 와.';
         const mark = part('span', 'scene-mark', '기록');
         mark.setAttribute('aria-hidden', 'true');
         exchange.replaceChildren(mark, part('p', '', kept.memory));
       } else {
-        exchange.append(part('small', '', '어느 쪽을 해도 좋아. 고른 장면은 네 책에 남아.'));
+        exchange.append(part('small', '', '어느 쪽을 해도 좋아. 인물을 도우면 네게 쓴 쪽지를 받을 수 있어.'));
       }
     }
     update();

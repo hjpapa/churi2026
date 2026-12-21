@@ -1,4 +1,5 @@
-import { startRiver, riverActive, riverCollection, riverReset, riverBooks, riverBook, riverJourney, riverNotes } from './river-engine.js';
+import { startRiver, riverActive, riverCollection, riverReset, riverBooks, riverBook, riverJourney, riverLetters, riverNotes } from './river-engine.js';
+import { letterAlbum, letterSheet, discoveredLetter } from './letter-ui.js';
 import { volumes, endings } from './river-story.js';
 import { sources, outsideHistory } from './river-sources.js';
 import { createPressSound } from './press-audio.js';
@@ -81,7 +82,7 @@ function home() {
   const earlier = journey && journey.total < caseCount;
   el('cover-control').textContent = journey
     ? journey.next + (earlier ? ' 새 사건까지 보려면 ‘새로 플레이’로 ' + caseCount + '개 사건을 시작해.' : '')
-    : '그림 속 인물들을 돕고 카드에서 단서 두 줄을 찾아봐. 사건 ' + caseCount + '개를 풀면 네 이야기가 한 권의 책이 돼.';
+    : '너는 공책 속 ‘여백의 친구’야. 그림 속 사람들을 돕고 카드 두 장에서 단서를 찾아봐. 사건 ' + caseCount + '개를 풀면 네 책이 완성돼.';
 }
 
 function openMap() {
@@ -195,7 +196,7 @@ function confirmReplay(onCancel = () => library.close()) {
     start('guided');
   }));
   body.append(tag('strong', journey.year + '년 · 사건 ' + journey.found + '/' + journey.total + ' 해결'),
-    p('새 판에서는 사건 ' + caseCount + '개를 풀게 돼. 지금 하던 판은 이어 할 수 없어. 기록첩에 모은 단서와 책장에 있는 책은 그대로 남아.'),actions);
+    p('새 판에서는 사건 ' + caseCount + '개를 풀게 돼. 지금 하던 판은 이어 할 수 없어. 모은 단서와 그림 쪽지, 완성한 책은 그대로 남아.'),actions);
   cancel.focus({preventScroll:true});
 }
 
@@ -221,7 +222,7 @@ function showHelp() {
   const guide=tag('div',undefined,'help-practice');
   const heading=tag('h3','연습 · 종이별을 찾아라');
   const instruction=p('이야기를 읽고 ‘단서 찾기’를 눌러. 그림 카드 두 장에서 한 줄씩 골라 두 줄에 모두 맞는 추리를 확인해 봐. 위쪽 ‘사건 이야기’를 누르면 언제든 다시 읽을 수 있어.');
-  const playScene=p('그림을 누르면 인물을 도울 수 있어. 그림 위의 번호를 누르거나 행동을 골라 봐. 마지막에 고른 행동이 네 책에 남아. 바로 추리를 시작해도 돼.');
+  const playScene=p('이야기에서 행동을 고르거나 그림을 눌러 인물을 도와줘. 사건을 풀면 마지막에 고른 행동에 따라 그림 쪽지가 도착해. 한 장을 책갈피로 끼워 두면 2026년의 윤슬이 발견해. 받은 쪽지는 기록 보관함의 ‘그림 쪽지’에서 다시 볼 수 있어. 도와주기는 건너뛰어도 돼.');
   const exercise=tag('div',undefined,'help-exercise');
   const feedback=tag('p',undefined,'help-feedback');
   feedback.setAttribute('role','status');
@@ -363,7 +364,12 @@ function openBook(id) {
     figure.classList.toggle('is-card',page.image.includes('/cards/'));
     section.textContent=page.year+'년 · '+page.label;
     title.textContent=page.title;
-    prose.replaceChildren(...page.body.map(p));
+    const content = page.body.map(p);
+    if (page.letter) {
+      if (index === book.pages.length - 1) content.splice(1, 0, discoveredLetter(page.letter));
+      else content.push(letterSheet(page.letter));
+    }
+    prose.replaceChildren(...content);
     jump.value=String(index);counter.textContent=(index+1)+' / '+book.pages.length+'쪽';
     previous.disabled=index===0;next.disabled=index===book.pages.length-1;
     spread.scrollTop=0;sheet.scrollTop=0;library.scrollTop=0;
@@ -428,7 +434,7 @@ function openArchive(section='notes',selected) {
   const body=showDialog('기록 보관함');
   const tabs=tag('div',undefined,'archive-tabs');tabs.setAttribute('aria-label','보관함 항목');
   let currentTab;
-  for(const [id,label] of [['notes','내 기록첩'],['books','내 책장'],['history','역사 연표'],['people','인물첩']]){
+  for(const [id,label] of [['notes','내 기록첩'],['letters','그림 쪽지'],['books','내 책장'],['history','역사 연표'],['people','인물첩']]){
     const b=button(label,'',()=>openArchive(id));b.setAttribute('aria-pressed',String(section===id));tabs.append(b);
     if(section===id) currentTab=b;
   }
@@ -447,7 +453,8 @@ function openArchive(section='notes',selected) {
         body.append(extra);
       }
     }
-  } else if(section==='books') body.append(...shelfContent());
+  } else if(section==='letters') body.append(letterAlbum(riverLetters()));
+  else if(section==='books') body.append(...shelfContent());
   else body.append(...(section==='people'?people():notesContent()));
   if(navigating) currentTab?.focus({preventScroll:true});
 }
