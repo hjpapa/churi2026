@@ -33,8 +33,8 @@ export function entities(s) {
   const c=current(s), map=loc(s);
   if(modern(s))return [
     {key:'jiu',name:'지우',x:58,y:61,sprite:'now',frame:9,say:s.phase==='now'?'우리 이야기도 써 볼까?':'우리 책이 완성됐어!',main:true},
-    {key:'archive',name:'오래된 인쇄기',x:31,y:44,object:1},
-    {key:'today',name:'운동화와 원고',x:76,y:64,object:5}
+    {key:'archive',name:'오래된 인쇄기',x:31,y:44,object:27},
+    {key:'today',name:'운동화와 원고',x:76,y:64,object:30}
   ];
   const hunt=s.phase==='search',off=s.d.area!==0,ready=s.d.pins.length===2;
   const list=[];
@@ -43,7 +43,7 @@ export function entities(s) {
       short:[0,4,8].includes(c.actor)});
   if(hunt){
     const pair=areaCards(s);
-    const [px,py]=doors[map]||[48,87];
+    const [px,py]=doors[map]||[45,83];
     const other=placeNames[c.maps[1-s.d.area]];
     const out=pair.some(card=>ref(c,card.id)&&s.d.pins.includes(card.id))&&!ready;
     list.push({key:'door',name:other,x:px,y:py,portal:true,main:out});
@@ -51,7 +51,7 @@ export function entities(s) {
       const [x,y]=points[map][i], index=c.p.cards.indexOf(card),isProof=!!ref(c,card.id);
       const done=isProof?s.d.pins.includes(card.id):s.d.seen.includes(card.id);
       list.push({key:'card:'+card.id,name:card.title,object:c.objects[index],x,y,
-        done,clue:true,main:!done&&isProof&&(s.i===0||s.d.hint||s.d.seen.length>0)});
+        done,clue:true,paw:!done&&isProof&&s.d.star,main:!done&&isProof&&(s.i===0||s.d.star||s.d.hint||s.d.seen.length>0)});
     });
   }
   if(map==='press'||map==='spring'||map==='street'){
@@ -76,6 +76,15 @@ export function targetKey(s){
 const movement={ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1],
  ArrowRight:[1,0],KeyD:[1,0],ArrowLeft:[-1,0],KeyA:[-1,0]};
 const metric=(a,b)=>Math.hypot((a.x-b.x)*1.78,a.y-b.y);
+// The wide painting scrolls on a phone. Leave room on both sides of the speaker.
+export function spawnX(width,height){
+  const fieldWidth=Math.ceil(Math.max(width,height*1.7778));
+  return 58-Math.min(14,36*width/fieldWidth);
+}
+export function cameraX(width,fieldWidth,x,talk){
+  const frame=talk?Math.max(0,Math.min(58-x,36*width/fieldWidth))*0.5:0;
+  return clamp(width*.5-fieldWidth*(x+frame)*.01,width-fieldWidth,0);
+}
 const offsets=[-10,0,10,-7,0,10,-9,0,9];
 export function buildWorld({state,action,fx,quiet}){
  const field=$('#field'), root=$('#world'), back=$('#back'), cast=$('#cast');
@@ -83,20 +92,20 @@ export function buildWorld({state,action,fx,quiet}){
  const knob=$('#knob'), stick=$('#stick'), edge=$('#edge'), tap=$('#tap'), modal=$('#panel');
  const keys=new Set();
  const pos={x:44,y:64};
- let map,actor,scene=-1,group=[],goal=null,faceDir=0,stickX=0,stickY=0,scale=1,xShift=0,yShift=0,
-     W=0,H=0,w=0,h=0,unit=0,frame=0,elapsed=0,last=0,frameKey='',footstep=0,images=[],closeKey='',nowKey='',moving=false;
+ let map,actor,scene=-1,group=[],goal=null,faceDir=0,stickX=0,stickY=0,xShift=0,yShift=0,
+     W=0,H=0,w=0,h=0,unit=0,frame=0,elapsed=0,last=0,frameKey='',footstep=0,images=[],nowKey='',moving=false;
  function resize(){
     w=field.clientWidth;h=field.clientHeight;
     W=Math.ceil(Math.max(w,h*1.7778));H=Math.ceil(W/1.7778);
-    scale=clamp(Math.min(w/1080,h/700),.6,1.35);
     unit=Math.min(182,Math.max(72,h*(w/h<.72?.144:.183)),w*.31);
     if(h<500)unit=Math.min(h*.225,w*.22);
     field.style.setProperty('--unit',unit+'px');
     root.style.width=W+'px';root.style.height=H+'px';
     renderPosition(true);
  }
+ function camera(){return cameraX(w,W,pos.x,nowKey==='talk'||nowKey==='jiu')}
  function renderPosition(snap=false) {
-    const wantedX=clamp(w*.5-W*(pos.x*.01),w-W,0);
+    const wantedX=camera();
     const wantedY=clamp(h*.61-H*(pos.y*.01),h-H,0);
     xShift=snap?wantedX:xShift+(wantedX-xShift)*.15;
     yShift=snap?wantedY:yShift+(wantedY-yShift)*.15;
@@ -145,18 +154,20 @@ export function buildWorld({state,action,fx,quiet}){
         actor=nextActor;
         images=Array.from({length:9},(_,k)=>{let im=new Image();im.src='world/'+actor+'-'+k+'.webp';return im});
       }
-      const startX=newCase?44:49;
-      Object.assign(pos,{x:startX,y:newCase?64:(interior.includes(map)?73:53)});
-      if(newCase&&field.clientWidth/field.clientHeight<.71)pos.x=47;
+      const startX=newCase?spawnX(field.clientWidth,field.clientHeight):50;
+      Object.assign(pos,{x:startX,y:newCase?64:(interior.includes(map)?65:54)});
       back.src='world/'+map+'.webp';
       back.alt=placeNames[map];
       field.dataset.map=map;
+      field.classList.toggle('inside',interior.includes(map));
       faceDir=0;setFrame(0);sky();
       const f=$('#fade');f.classList.remove('play');void f.offsetWidth;f.classList.add('play');
     }
     const playerName=modern(s)?'윤슬':c.hero.name;
     player.querySelector('b').textContent=playerName;
     player.setAttribute('aria-label',playerName);
+    player.querySelector('.companion')?.remove();
+    if(s.d.star&&!modern(s)&&s.phase!=='solved'&&s.phase!=='choice')player.insertAdjacentHTML('beforeend',item(14,'companion'));
     group=entities(s);
     nowKey=targetKey(s);
     edge.innerHTML=svg(nowKey==='door'?'door':nowKey==='talk'?'chat':'compass',24)+'<small>목표</small>';
@@ -166,9 +177,9 @@ export function buildWorld({state,action,fx,quiet}){
       const bubble=t.say?`<span class="speech">${esc(t.say)}</span>`:'';
       const fig=t.sprite?face(t.sprite,t.frame):t.portal?svg('door',25):item(t.object);
       const label=t.cat||t.small?'':`<span class="nodeName">${esc(t.name)}</span>`;
-      const flag=t.done?svg('check',21):t.clue?svg('spark',18):'';
+      const flag=t.done?svg('check',21):t.paw?svg('paw',22):t.clue?svg('spark',18):'';
       return btn('go:'+t.key,tag+bubble+`<span class="figure">${fig}</span>`+(flag?`<i class="shine">${flag}</i>`:'')+label,
-        `node ${type} ${t.main?'lead':''} ${t.done?'taken':''} ${t.short?'short':''} ${t.small?'minor':''}`,
+        `node ${type} ${t.main?'lead':''} ${t.done?'taken':''} ${t.short?'short':''} ${t.small?'minor':''} ${t.paw?'tracked':''}`,
         `aria-label="${esc(t.name)}" style="left:${t.x}%;top:${t.y}%;z-index:${Math.floor(t.y*10)}"`);
     }).join('');
     resize();
@@ -182,19 +193,19 @@ export function buildWorld({state,action,fx,quiet}){
     if(key==='solve'){action('solve');return}
     const t=group.find(n=>n.key===key);if(!t)return;
     const dest=ground(map,t.x+(t.sprite?(pos.x>t.x?6.1:-6.1):0),t.y+(t.sprite?1:3));
-    goal={...dest,t};
-    if(quiet())Object.assign(pos,dest);
+    goal={...dest,t,speed:Math.max(43,metric(pos,dest)/1.1),until:performance.now()+1250};
+    if(quiet()){Object.assign(pos,dest);step(0)}
  }
  function step(dt){
     if(modal.open||!map||document.hidden)return;
     let dx=stickX,dy=stickY;
     for(const key of keys){dx+=movement[key][0];dy+=movement[key][1]}
     if(dx||dy)goal=null;
-    const speed=dt*(keys.has('ShiftLeft')?52:37);
+    const speed=dt*(goal?.speed||37);
     let reached=false;
     if(goal){
       dx=(goal.x-pos.x)*1.778;dy=goal.y-pos.y;
-      if(Math.hypot(dx,dy)<=speed+.1){reached=true;}
+      if(Math.hypot(dx,dy)<=speed+.1||performance.now()>=goal.until){reached=true;}
     }
     const was=moving;
     moving=!!(dx||dy)&&!reached;
@@ -219,11 +230,11 @@ export function buildWorld({state,action,fx,quiet}){
       if(t){action(t.key);return}
     }
     if(moving||was)setFrame((faceDir===2?6:faceDir?3:0)+frame,faceDir===-1);
-    const px=clamp(w*.5-W*pos.x*.01,w-W,0),py=clamp(h*.61-H*pos.y*.01,h-H,0);
+    const px=camera(),py=clamp(h*.61-H*pos.y*.01,h-H,0);
     if(moving||was||Math.abs(xShift-px)>.2||Math.abs(yShift-py)>.2)renderPosition();
  }
  function tick(ms){
-    step(Math.min(.05,(ms-last)/1000));last=ms;requestAnimationFrame(tick);
+    step(Math.min(goal?.t ? .22 : .06,Math.max(0,(ms-last)/1000)));last=ms;requestAnimationFrame(tick);
  }
  const focusKey=()=>{
     const candidates=group.filter(t=>!t.done&&metric(t,pos)<12.7);

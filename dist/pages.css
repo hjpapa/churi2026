@@ -215,3 +215,48 @@ dialog.quiz{width:min(940px,94vw)}
  .memoryArt{max-height:none;max-width:200px}
  .spread{grid-template-columns:32% 1fr}
 }
+/* Paper slots, brass corner insets and wooden letterpress pieces */
+.pressRow,.pieceTray{display:flex;gap:12px;align-items:stretch}
+.pressRow{background:linear-gradient(145deg,#513521,#321f19);border:double 4px #c18e53;border-radius:13px;padding:10px;margin:18px 0 14px}
+.imprint{display:grid;flex:1;text-align:center;border-radius:7px;padding:6px 9px;gap:4px;background:#211812b0;color:#bea586;border:1px solid #755438;align-content:center}
+.imprint small{font-weight:700;color:#ffe2a0}
+.imprint>span{display:flex;gap:4px;align-items:center;justify-content:center;line-height:1.3}
+.imprint img{width:33px}
+.imprint.fixed{background:var(--lacquer);color:#ffedd2;border-color:#509c8c}
+.imprint.active{background:#fff0c9;color:#8c2d1c;border:2px dashed #a34518;outline:2px solid #efcb81}
+.imprint.active small{color:#6c3d1c}
+.bench .task{display:flex;align-items:baseline;gap:10px;font-size:var(--body);margin:0}
+.number{flex:none;color:#944820;font-size:.97rem}
+.pieceTray{margin-top:14px}
+.piece{display:flex;gap:8px;align-items:center;justify-content:center;min-height:80px;flex:1;padding:8px;color:#3b2516;font-weight:700;font-size:var(--body);line-height:1.35;border:1px solid #b28652;border-radius:10px;background:linear-gradient(#fffdf6,#fbeccf);box-shadow:0 3px 0 #a27442}
+.piece img{width:clamp(45px,5.3vw,66px);filter:drop-shadow(0 2px 2px #45281840)}
+.piece:disabled{opacity:.62;box-shadow:none;filter:grayscale(.9);text-decoration:line-through}
+.piece:hover:not(:disabled){background:#ffdf99;border-color:var(--red)}
+@media(max-width:760px){
+ .pressRow,.pieceTray{gap:7px}
+ .pressRow{padding:6px;margin:12px 0;border-width:2px}
+ .imprint{padding:5px 4px;gap:2px;font-size:1rem}.imprint small{font-size:.9rem}
+ .imprint img{display:none}
+ .piece{flex-direction:column;padding:7px 4px;font-size:1rem;gap:4px}
+ .piece img{width:41px}
+ .bench .task{font-size:1.05rem}
+ .sheet.bench>footer{gap:7px}
+ .sheet.bench>footer button{font-size:.94rem;padding:7px 9px}
+}
+@media(max-width:420px){
+ .imprint,.piece{font-size:.94rem}
+ .pressRow,.pieceTray{gap:5px}
+ .timeStrip .imprint{min-width:0}
+ .imprint.active{outline-width:1px}
+ .bench .evidence article{padding:7px}
+ .bench .evidence img{width:44px;height:46px}
+ .bench .evidence p{font-size:1rem}
+ .bench .evidence b{font-size:.9rem}
+ .bench .evidence{gap:7px}
+ .sheet.bench>footer button{font-size:.89rem;padding:6px}
+ .sheet.bench>footer{padding:8px 10px}
+}
+.path.checked{color:#164a41;background:#e1f1db;box-shadow:inset 0 0 0 1px #407266;border-color:#336554}
+.path.checked svg{margin-left:auto}
+.board[aria-live] span:not(.open){color:var(--gold);background:var(--lacquer)}
+.evidence mark{color:#682112;font-weight:700;background:linear-gradient(transparent 63%,#ffcf8e 63% 93%,#be4728 93%)}

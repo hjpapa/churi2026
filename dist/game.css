@@ -177,3 +177,33 @@ svg{flex:none;vertical-align:middle}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .still *{animation:none!important;transition:none!important}
 
+/* Keep a walkable doorway separate from the hint and controls on short displays. */
+.inside .gate .nodeName{top:50%;left:calc(100% + 8px);transform:translateY(-50%);font-size:.875rem}
+.node .speech{max-width:min(43vw,224px);width:max-content;white-space:normal;text-wrap:balance}
+@media(max-width:760px),(max-height:630px){
+ .inside #guide{display:none}
+ .node .speech{max-width:min(45vw,195px);line-height:1.23}
+ .node .speech+.figure,.node .speech{pointer-events:auto}
+ .node:has(.speech) .bang{bottom:calc(100% + 81px)}
+}
+@media(max-height:530px){
+ .node:has(.speech) .bang{bottom:calc(100% + 57px)}
+ .inside .gate{top:77%!important}
+ .inside .gate .nodeName{opacity:.98}
+}
+@media(max-height:415px){
+ .node:has(.speech) .bang{left:calc(100% + 63px);bottom:calc(100% + 19px)}
+ .node .speech{font-size:.86rem}
+}
+@media(max-height:695px) and (orientation:portrait){
+ #guide{bottom:calc(var(--btm) + 102px)}
+ .node .speech{font-size:.86rem;line-height:1.2;padding:7px 9px}
+ .node:has(.speech) .bang{bottom:calc(100% + 65px)}
+}
+@media(max-width:355px){
+ #stick{width:72px;left:6px}
+ .topRight .help{display:none}
+ .actions{gap:6px;right:7px}.orb.util{width:44px}.orb.primaryAction{width:70px;font-size:.81rem}
+}
+#player .companion{position:absolute;bottom:0;left:-17%;width:38%;height:auto;filter:drop-shadow(1px 2px 2px #32110c99)}
+.pickup.tracked:not(.taken) .shine{background:#7a291d;border:2px solid #ffdb88;color:#ffe295;animation:none;border-radius:50%;padding:4px;top:-15px;right:-12px}

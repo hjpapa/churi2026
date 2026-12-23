@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
 import {chapter,chapters,placeNames,opening,cardImg,taleArt,afterword,modernChoices} from '../dist/scripts/story.js';
 import {fresh,current,xp,validate,begin,pin,ref,line,areaCards,applyTool,deduce,advance,chooseEnding,finish,load,save,stars} from '../dist/scripts/game.js';
-import {entities,targetKey,ground} from '../dist/scripts/world.js';
+import {activeRow,availablePieces,puzzleFor,puzzles} from '../dist/scripts/puzzles.js';
+import {place} from '../dist/scripts/game.js';
+import {entities,targetKey,ground,spawnX,cameraX} from '../dist/scripts/world.js';
 const art=new Set();
 function file(path) {if(!art.has(path)){assert.ok(existsSync(new URL('../dist/'+path,import.meta.url)),path);art.add(path)}}
 const seen=new Set(),variants=new Set(),endings=new Set(),orderTable=new Set();
@@ -55,11 +57,26 @@ function run(s,pathBits,tryMiss,itemMode){
       assert.equal(n,1);
     }
     assert.equal(targetKey(s),'solve');
+    if(puzzleFor(s)){
+      assert.equal(deduce(s,c.p.solution.option),undefined);
+      const count=puzzleFor(s).steps.length;
+      for(let n=0;n<count;n++){
+        const r=activeRow(s);
+        assert.ok(r.prompt&&r.label&&r.pieces[0].name);
+        for(const p of r.pieces){file('world/icons-'+p.icon+'.webp');if(p.id)assert.ok(p.hint)}
+        if(tryMiss)for(const p of availablePieces(s).filter(p=>p.id)){
+          assert.equal(place(s,p.id),'retry');assert.equal(place(s,p.id),undefined);valid(s);
+        }
+        s=JSON.parse(JSON.stringify(s));valid(s);
+        assert.equal(place(s,0),n===count-1?'complete':'next');valid(s);
+      }
+    }else{
     const misses=c.p.options.filter(o=>o.id!==c.p.solution.option&&o.id!==s.d.excluded);
     if(tryMiss)for(const o of misses){
       assert.equal(deduce(s,o.id),false);assert.equal(deduce(s,o.id),undefined);valid(s);
     }
     assert.equal(deduce(s,c.p.solution.option),true);
+    }
     assert.equal(deduce(s,c.p.solution.option),undefined);valid(s);assert.equal(s.records.length,i+1);
     assert.equal(s.records[i].first,!tryMiss);
     s=JSON.parse(JSON.stringify(s));
@@ -93,7 +110,13 @@ for(const map of Object.keys(placeNames))for(let x=-2;x<105;x+=3)for(let y=-2;y<
  const point=ground(map,x,y);
  assert.ok(point.x>=0&&point.x<=100&&point.y>=0&&point.y<=100);
 }
-for(let n=0;n<16;n++)file('world/icons-'+n+'.webp');
+assert.equal(Object.keys(puzzles).length,8);
+for(const [width,height] of [[320,568],[360,800],[390,844],[430,932],[540,720],[768,1024],[844,390],[1024,768],[1180,757],[1366,768],[1920,1080]]){
+ const W=Math.ceil(Math.max(width,height*1.7778)),x=spawnX(width,height),left=cameraX(width,W,x,true);
+ const talk=.58*W+left,hero=x*.01*W+left;
+ assert.ok(hero>50&&talk<width-Math.min(90,width*.23)&&talk-hero>82,'talk out of frame '+width+' '+height+' '+hero+' '+talk);
+}
+for(let n=0;n<48;n++)file('world/icons-'+n+'.webp');
 for(let i=0;i<12;i++)file('world/now-'+i+'.webp');
 for(const path of ['art/today.webp','art/today-signed.webp','media/town.mp3','media/ink.mp3','media/hope.mp3','media/step.wav'])file(path);
 for(const path of ['game.css','pages.css','index.html'])file(path);

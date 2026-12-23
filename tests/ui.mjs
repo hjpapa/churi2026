@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import {createRequire} from 'node:module';
 const {JSDOM}=createRequire(process.env.DOM_PATH||import.meta.url)('jsdom');
 import {current,validate,load,SLOT} from '../dist/scripts/game.js';
+import {activeRow,puzzleFor,availablePieces} from '../dist/scripts/puzzles.js';
 import {modernChoices} from '../dist/scripts/story.js';
 const html=fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
 let frames=[],clock=1,errors=[],taps=0;
@@ -92,12 +93,35 @@ for(let loop=0;loop<2;loop++){
    }
    tap('focus');tap('read');forward();tap('hint');
    if(n===0)tap('pick:'+c.p.options.find(o=>o.id!==c.p.solution.option).id);
-   tap('pick:'+c.p.solution.option);
+   if(puzzleFor(load())){
+     const run=puzzleFor(load());
+     for(let part=0;part<run.steps.length;part++){
+       if(availablePieces(load()).length>1){
+         const id=availablePieces(load()).find(k=>k.id).id;
+         tap('fit:'+part+':'+id);
+         assert.equal($('#feedback').textContent,activeRow(load()).pieces[id].hint);
+       }
+       if(part===1&&n===1){
+         const progress=localStorage.getItem(SLOT);await tools.boot(360,780,progress);
+         assert.equal(load().d.part,1);tap('focus');assert.ok($('#panel .piece:disabled'));
+       }
+       tap('fit:'+part+':0');
+     }
+   }else tap('pick:'+c.p.solution.option);
    tap('chat');tap('ok');tap('story');forward();
    if(n%2===0){tap('path:'+choice);forward()}
    snapshots.push(saved());
  }
- tap('ending:'+(loop?'voices':'signed'));forward();
+ tap('ending:'+(loop?'voices':'signed'));
+ if(!loop){
+   const type=letter=>tap([...document.querySelectorAll('.key')].find(e=>e.textContent===letter).dataset.do);
+   type('옥');assert.ok($('#feedback').textContent);
+   type('한');tap('clear');type('한');type('막');type('례');
+ }else{
+   tap('allow:2');assert.ok($('#feedback').textContent);
+   tap('allow:1');tap('allow:0');tap('allow:0');tap('allow:0');
+ }
+ tap('finish');forward();
  tap('go:archive');tap('entry:15');tap('read');forward();tap('back');close();
  tap('go:today');tap('play');forward();
  const modern=modernChoices[load().ending];

@@ -20,6 +20,7 @@ const symbols={
   help:'<circle cx="12" cy="12" r="10"/><path d="M9 9a3.2 3.2 0 1 1 5 2.7q-2 1-2 2.8M12 18h.01"/>',
   spark:'<path fill="currentColor" d="M12 1c1.7 8 2 9.3 10 11-8 1.7-8.3 3-10 11-1.7-8-2-9.3-10-11 8-1.7 8.3-3 10-11Z"/>',
   compass:'<circle cx="12" cy="12" r="10"/><path fill="currentColor" d="m6 18 4-8 8-4-4 8z"/>',
+  paw:'<g fill="currentColor" stroke="none"><ellipse cx="4.5" cy="9" rx="2.6" ry="3.4"/><ellipse cx="9.5" cy="5.3" rx="2.4" ry="3.4"/><ellipse cx="15" cy="5.3" rx="2.4" ry="3.4"/><ellipse cx="20" cy="9.4" rx="2.4" ry="3.2"/><path d="M5 16C8 13 9 10 12 10S16 13 19 16C23 21 17 23 14 21Q12 20 10 21C6 23 1 20 5 16Z"/></g>',
   walk:'<path d="M11 3c4 0 4 6 2 9l-4-.7c-.5-3-1-8 2-8ZM9 14l4 .7-.6 2.5-3.8-.6ZM19 8c3 .4 2 6 1 8l-4 .2c-1-4 0-9 3-8ZM16 19h4l-.3 2.6H16Z" fill="currentColor" transform="translate(-3) rotate(15 12 12)"/>'
 };
 export const svg=(name,size=22)=>`<svg class="sym" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${symbols[name]||''}</svg>`;

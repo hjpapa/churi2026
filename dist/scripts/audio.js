@@ -3,14 +3,18 @@ const hz = midi => 440 * 2 ** ((midi - 69) / 12);
 export function createSound(){
   const Audio=window.AudioContext||window.webkitAudioContext;
   let context,master,noise;
-  let on=false,track='town',file='',duck=false,active=false;
-  const music=new window.Audio(),steps=[new window.Audio(),new window.Audio()];
-  let foot=0;
-  music.loop=true;music.preload='none';
+  let on=false,track='town',duck=false,active=false;
+  const themes=new Map(),steps=[new window.Audio(),new window.Audio()];
+  let music=null,foot=0;
   function play(){
-    if(!on||document.hidden){music.pause();steps.forEach(f=>f.pause());return}
+    if(!on||document.hidden){music?.pause();steps.forEach(f=>f.pause());return}
     if(!active)return;
-    if(track!==file){music.src='media/'+track+'.mp3';file=track;}
+    if(!themes.has(track)){
+      const song=new window.Audio();
+      song.loop=true;song.preload='none';song.src='media/'+track+'.mp3';
+      themes.set(track,song);
+    }
+    if(music!==themes.get(track)){music?.pause();music=themes.get(track)}
     music.volume=duck?.24:.4;
     if(music.paused)music.play().catch(()=>{});
   }
@@ -26,7 +30,7 @@ export function createSound(){
   document.addEventListener('pointerdown',unlock,true);
   document.addEventListener('keydown',unlock,true);
   document.addEventListener('visibilitychange',play);
-  window.addEventListener('pagehide',()=>music.pause());
+  window.addEventListener('pagehide',()=>music?.pause());
   window.addEventListener('pageshow',play);
   function setSound(enabled){on=enabled;enabled?unlock():play()}
   function theme(next,isReading=false){track=next;duck=isReading;play()}

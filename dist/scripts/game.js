@@ -1,3 +1,4 @@
+import {activeRow,availablePieces,puzzleFor,checkBoard} from './puzzles.js';
 import {chapter,chapters,gearNames,guardianWords} from './story.js';
 
 export const SLOT='red-thread-rpg:1';
@@ -25,7 +26,7 @@ export function fresh(previous=null){
     d:entry(),modernWrong:[],unlocked:[...(previous?.unlocked||[])]};
 }
 function entry(){
-  return {area:0,seen:[],pins:[],memory:null,wrong:[],errors:0,hint:false,star:false,tool:false,excluded:null,read:false};
+  return {area:0,seen:[],pins:[],memory:null,wrong:[],errors:0,hint:false,star:false,tool:false,excluded:null,read:false,part:0,missed:[],page:0};
 }
 const phases=['meet','search','solved','choice','now','finished'];
 export function validate(s){
@@ -42,6 +43,8 @@ export function validate(s){
   if(done&&d.pins.length!==2)return false;
   const distractor=k=>c.p.options.some(o=>o.id===k&&k!==c.p.solution.option);
   if(!unique(d.wrong)||!d.wrong.every(distractor)||!(d.excluded===null||distractor(d.excluded))||!Number.isInteger(d.errors)||d.errors<0||![d.star,d.hint,d.tool,d.read].every(x=>typeof x==='boolean'))return false;
+  if(!checkBoard(s))return false;
+  if(d.page!==undefined&&(!Number.isInteger(d.page)||d.page<0||d.page>100))return false;
   return s.records.every((r,i)=>r&&r.i===i&&r.variant===s.variants[i]&&bit(r.memory)&&[r.star,r.hint,r.first].every(x=>typeof x==='boolean')&&Number.isInteger(r.extra)&&r.extra>=0&&r.extra<=2);
 }
 export function read(key,defaultValue=null){
@@ -82,8 +85,20 @@ export function pin(s,id,index){
   if(correct.line!==index){s.d.errors++;return false}
   s.d.pins.push(id);return true;
 }
+export function place(s,id){
+  if(s.phase!=='search'||s.d.pins.length!==2)return;
+  const piece=availablePieces(s).find(p=>p.id===id);
+  if(!piece)return;
+  s.d.part??=0;s.d.missed??=[];
+  if(piece.hint){
+    s.d.errors++;s.d.missed.push(id);return 'retry';
+  }
+  s.d.part++;s.d.missed=[];
+  if(activeRow(s))return 'next';
+  return deduce(s,current(s).p.solution.option)?'complete':undefined;
+}
 export function deduce(s,id){
-  if(s.phase!=='search'||s.d.pins.length!==2||s.d.wrong.includes(id)||s.d.excluded===id)return;
+  if(s.phase!=='search'||s.d.pins.length!==2||activeRow(s)||s.d.wrong.includes(id)||s.d.excluded===id)return;
   const c=current(s),opt=c.p.options.find(o=>o.id===id);
   if(!opt)return;
   if(id!==c.p.solution.option){
@@ -107,6 +122,12 @@ export function applyTool(s){
     if(!missing)return null;
     pin(s,missing.card,missing.line);
     s.d.tool=true;return missing.card;
+  }
+  if(puzzleFor(s)){
+    const piece=order(s,availablePieces(s),35).find(p=>p.hint);
+    if(!piece)return null;
+    s.d.part??=0;s.d.missed??=[];s.d.missed.push(piece.id);s.d.tool=true;
+    return 'piece:'+piece.id;
   }
   const opt=order(s,c.p.options).find(o=>o.id!==c.p.solution.option&&!s.d.wrong.includes(o.id));
   if(!opt)return null;

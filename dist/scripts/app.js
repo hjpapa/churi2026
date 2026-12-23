@@ -1,25 +1,29 @@
 import { $,svg,esc,item,face,btn,ico,items,p } from './ui.js';
-import { placeNames,chapter,chapters,opening,taleArt,cardImg,endings,modernEpilogues,afterword,modernChoices,gearNames } from './story.js';
-import { current,read,save,optionsKey,load,level,xp,stars,rank,loc,modern,two,solved,begin,pin,ref,line,order,areaCards,available,applyTool,deduce,advance,chooseEnding,finish,fresh } from './game.js';
+import { placeNames,chapter,chapters,opening,taleArt,cardImg,endings,modernEpilogues,afterword,modernChoices,gearNames,gearIcons,foreword,markedPhrase } from './story.js';
+import { current,read,save,optionsKey,load,level,xp,stars,rank,loc,modern,two,solved,begin,pin,ref,line,order,areaCards,available,applyTool,deduce,advance,chooseEnding,finish,fresh,place } from './game.js';
+import { activeRow,availablePieces,puzzleFor } from './puzzles.js';
 import { buildWorld,targetKey,entities } from './world.js';
 import { createSound } from './audio.js';
 
-let s=load(), c=current(s);
-const prefs=read(optionsKey,{});
-let sound=prefs?.sound===true, large=prefs?.large===true, reduced=prefs?.reduced===true||matchMedia('(prefers-reduced-motion: reduce)').matches;
+// A classroom demonstration in its own frame must never change the teacher's journey.
+const practice=window.self!==window.top&&new URLSearchParams(window.location.search).has('practice');
+let s=practice?fresh():load(), c=current(s);
+const prefs=practice?{}:read(optionsKey,{});
+let sound=!practice&&prefs?.sound===true, large=prefs?.large===true, reduced=prefs?.reduced===true||matchMedia('(prefers-reduced-motion: reduce)').matches;
 const audio=createSound(), {fx}=audio;
 const panel=$('#panel'), hud=$('#hud'), guide=$('#guide');
-let saved=true,view='',handler=()=>{},leave=null,timer=0,recentPanel=null;
+let saved=true,view='',handler=()=>{},leave=null,timer=0;
 const world=buildWorld({state:()=>s,action:dispatch,fx,quiet:()=>reduced});
 function options(){
   document.body.classList.toggle('large',large);document.body.classList.toggle('still',reduced);
-  save({large,reduced,sound},optionsKey);audio.setSound(sound);
+  if(!practice)save({large,reduced,sound},optionsKey);
+  audio.setSound(sound);
 }
 function music(){
- const song=s.i>=14||modern(s)?'hope':['clue','quiz'].includes(view)||[1,2,3,5,7,11,12,13].includes(s.i)?'ink':'town';
+ const song=s.i>=14||modern(s)?'hope':s.phase==='search'||[1,2,3,5,7,11,12,13].includes(s.i)?'ink':'town';
  audio.theme(song,panel.open);
 }
-function sync(){saved=save(s);c=current(s)}
+function sync(){saved=practice||save(s);c=current(s)}
 function tell(message){
   const el=$('#bar');el.textContent=message;el.className='show';
   clearTimeout(timer);timer=setTimeout(()=>el.className='',2850);
@@ -29,7 +33,7 @@ function plan(){
   if(s.phase==='now')return ['지우와 우리 이야기 쓰기','말 걸기','chat'];
   if(s.phase==='choice')return ['마지막 원고 완성하기','결정하기','book'];
   if(s.phase==='solved')return ['사건 뒷이야기 읽기','계속하기','book'];
-  if(s.phase==='meet')return [c.npc+' 만나기','말 걸기','chat'];
+  if(s.phase==='meet')return s.d.page?['이야기 이어 읽기','이어 읽기','book']:[c.npc+' 만나기','말 걸기','chat'];
   if(s.d.pins.length===2)return ['두 단서로 사건 풀기','추리하기','bulb'];
   if(targetKey(s)==='door')return [placeNames[c.maps[1-s.d.area]]+' 가기','이동하기','door'];
   return [s.i===0?'반짝이는 물건 조사하기':'단서가 담긴 문장 찾기','조사하기','glass'];
@@ -59,7 +63,7 @@ function drawHUD(){
   </div>
   ${!saved?'<span class="saveAlert">이 기기에서는 진행을 저장할 수 없어요.</span>':''}`;
   guide.innerHTML='';
-  if(s.i===0&&s.phase==='meet'){
+  if(s.i===0&&s.phase==='meet'&&!s.d.page){
     guide.innerHTML=btn('focus',svg('walk',19)+' <span><b>신문 배달 아이</b>를 눌러 말을 걸어 봐!</span>','hintPill');
   }else if(s.phase==='search'&&(s.i===0||ready||targetKey(s)==='door')){
     const line=ready?'단서 두 개를 찾았어! 이제 추리해 보자.':targetKey(s)==='door'?'문 표시를 눌러 다른 장소로 가자.':'빛나는 물건을 눌러 단서를 찾아봐.';
@@ -112,9 +116,11 @@ function response(message,ok=false){
   target.innerHTML=svg(ok?'check':'bulb')+'<span>'+esc(message)+'</span>';
   target.scrollIntoView({block:'nearest'});
 }
-function story({art,title,sub,pages,last='계속하기',end,quick,alt='',words=[],back=close},page=0){
+function story({art,title,sub,pages,last='계속하기',end,quick,alt='',words=[],back=close,bookmark=false},page=0){
   const steps=pages.filter(Boolean);
+  page=Math.min(page,steps.length-1);
   const render=()=>{
+    if(bookmark&&page!==s.d.page){s.d.page=page;sync()}
     const para=steps[page];
     const body=typeof para==='string'?para:para.body;
     const image=para.art||art;
@@ -123,41 +129,60 @@ function story({art,title,sub,pages,last='계속하기',end,quick,alt='',words=[
     const role=para.by||sub;
     const text=esc(body).replace(/“([^”]+)”/g,'<q>$1</q>');
     popup('story',`<section class="storyStage">
-      <div class="illust"><img src="${image}" alt="${esc(alt)}"><span class="frameTop"></span></div>
-      <div class="storyText"><header><span>${esc(sub)}</span>${ico('exit','닫기','close','dismiss')}</header>
+      <div class="illust"><img src="${image}" alt="${esc(para.alt||alt)}"><span class="frameTop"></span></div>
+      <div class="storyText"><header><span>${esc(para.sub||sub)}</span>${ico('exit','닫기','close','dismiss')}</header>
         <div class="reading">
-          <h2 id="heading">${esc(title)}</h2><span class="rule"></span>
+          <h2 id="heading">${esc(para.title||title)}</h2><span class="rule"></span>
           ${para.by?`<strong class="by">${esc(role)}</strong>`:''}
           <p>${text}</p>
           ${known.length?`<details><summary>낱말 풀이</summary>${known.map(([term,def])=>`<p><b>${esc(term)}</b> · ${esc(def)}</p>`).join('')}</details>`:''}
         </div>
         <div class="pages"><span>${page+1} / ${steps.length}</span><i style="--fill:${100*(page+1)/steps.length}%"></i>
         ${quick&&more?small('quick','조사로 건너뛰기'):''}</div>
-        <footer>${page?small('back','앞장'):''}${button('next',more?'다음 장':last)}</footer>
+        <footer>${page?small('back','앞장'):''}${button('next',more?(para===foreword?'1905년으로':'다음 장'):last)}</footer>
       </div></section>`,a=>{
-        if(a==='next'){fx('paper');if(more){page++;render()}else end()}
+        if(a==='next'){
+          const area=panel.querySelector('.reading');
+          if(area.scrollHeight-area.clientHeight-area.scrollTop>10){
+            area.scrollTop+=Math.max(65,area.clientHeight-36);updateNext();return;
+          }
+          fx('paper');if(more){page++;render()}else end();
+        }
         if(a==='back'&&page){page--;render()}
         if(a==='quick'&&quick)quick();
       },back);
+    const area=panel.querySelector('.reading'),forward=panel.querySelector('[data-do="next"]');
+    const label=forward.textContent;
+    function updateNext(){
+      const next=area.scrollHeight-area.clientHeight-area.scrollTop>10?'아래로 읽기 ↓':label;
+      if(forward.textContent!==next)forward.textContent=next;
+    }
+    area.addEventListener('scroll',updateNext);
+    area.querySelector('details')?.addEventListener('toggle',updateNext);
+    if(typeof ResizeObserver!=='undefined'){
+      const observer=new ResizeObserver(()=>{if(!area.isConnected){observer.disconnect();return}updateNext()});
+      observer.observe(area);observer.observe(area.querySelector('p'));
+    }
+    updateNext();
   };
   render();
 }
-function meet(){
+function meet(fromStart=false){
   if(s.phase==='solved')return reward();
   if(s.phase==='choice')return finalChoice();
   if(s.phase==='search')return s.d.pins.length===2?quiz():advice();
   if(modern(s))return today();
-  const pages=[{by:c.npc,body:'“'+c.quote+'”'},...opening(c,s.paths)];
+  const pages=[c.i===0?foreword:{by:c.npc,body:'“'+c.quote+'”'},...opening(c,s.paths)];
   story({art:c.art,alt:c.scene.alt,title:c.title,sub:`${c.p.date||c.year+'년'} · ${c.city}`,
-    pages,words:c.words,last:'이야기 속으로',end:memory,quick:memory});
+    pages,words:c.words,last:'이야기 속으로',end:memory,quick:memory,bookmark:true},fromStart?0:s.d.page||0);
 }
 function memory(){
   const scene=c.scene;
   const art=`<div class="memoryArt"><img src="${c.art}" alt="${esc(scene.alt)}">${scene.actions.map((a,i)=>btn('choose:'+i,i+1,'spot',`style="left:${a.x}%;top:${a.y}%" aria-label="${esc(a.label)}"`)).join('')}</div>`;
   const choices=scene.actions.map((o,i)=>choiceRow('choose:'+i,o.label,i+1)).join('');
-  sheet('이 장면에 손을 보태자','기록을 읽는 너의 선택',`<div class="spread">${art}<div><p class="task">${esc(scene.prompt)}</p><div class="responses">${choices}</div><p class="tiny">고른 행동에 따라 나중에 받는 편지가 달라져.</p></div></div>`,
+  sheet('네가 곁에 있었다면?','이야기를 읽는 너의 선택',`<div class="spread">${art}<div><p class="task">${esc(scene.prompt)}</p><div class="responses">${choices}</div><p class="tiny">고른 행동에 따라 나중에 받는 편지가 달라져.</p></div></div>`,
   small('read','처음부터 읽기'),a=>{
-    if(a==='read')return meet();
+    if(a==='read')return meet(true);
     if(!a.startsWith('choose:'))return;
     const value=+a.split(':')[1];
     if(!begin(s,value))return;
@@ -191,7 +216,7 @@ function clue(id){
     (hit&&!got?small('hint','힌트 보기'):small('field','돌아가기'))+(!hit||got?button('next','다음 목표로'):small('field','다른 곳 보기')),a=>{
       if(a==='field')return close();
       if(a==='next')return go(targetKey(s));
-      if(a==='hint'){s.d.hint=true;sync();response(c.p.hint);return}
+      if(a==='hint'){showHint();return}
       if(!a.startsWith('pin:')||got)return;
       const k=+a.split(':')[1],el=panel.querySelector('[data-do="'+a+'"]');
       if(!pin(s,id,k)){
@@ -199,33 +224,86 @@ function clue(id){
         fx('invalid');sync();response('이 문장은 배경을 알려 줘. '+help);return;
       }
       fx('match');sync();drawHUD();
-      found(id);
+      found();
     },{type:'clue',icon:hit?3:1});
 }
-function found(id){
+function found(){
   const done=s.d.pins.length===2;
   sheet(done?'두 단서가 이어졌어!':'단서를 찾았어!',`경험치 +20 · 단서 ${s.d.pins.length} / 2`,
    evidence()+`<p class="task">${esc(done?c.p.question:targetKey(s)==='door'?placeNames[c.maps[1-s.d.area]]+'에도 단서가 있어. 문을 눌러 이동해 봐.':'다른 단서도 찾아보자.')}</p>`,
    small('field','계속 탐색')+button('next',done?'추리 시작':targetKey(s)==='door'?placeNames[c.maps[1-s.d.area]]+' 가기':'다음 단서 찾기'),
    a=>a==='next'?(done?quiz():go(targetKey(s))):close(),{icon:4});
 }
+function evidenceLine(cc,id){
+ const text=line(cc,id);
+ const marked=level(s)>=3&&s.d.hint&&cc.i===s.i?markedPhrase(cc,id,text):'';
+ if(!marked)return esc(text);
+ const at=text.indexOf(marked);
+ return esc(text.slice(0,at))+'<mark>'+esc(marked)+'</mark>'+esc(text.slice(at+marked.length));
+}
+function showHint(){
+ s.d.hint=true;sync();
+ if(level(s)>=3)panel.querySelectorAll('.evidence article p').forEach((el,i)=>el.innerHTML=evidenceLine(c,s.d.pins[i]));
+ response(c.p.hint);
+}
 function evidence(cc=c,ids=s.d.pins){
  return `<div class="evidence">${ids.map(id=>{
    const card=cc.p.cards.find(t=>t.id===id);
-   return `<article><img src="${cardImg(cc,card)}" alt=""><div><b>${esc(card.title)}</b><p>${esc(line(cc,id))}</p></div></article>`;
+   return `<article><img src="${cardImg(cc,card)}" alt=""><div><b>${esc(card.title)}</b><p>${evidenceLine(cc,id)}</p></div></article>`;
  }).join('')}</div>`;
+}
+function workbench(){
+ const puzzle=puzzleFor(s),part=s.d.part||0,step=activeRow(s);
+ const placed=puzzle.steps.map((row,n)=>{
+   const done=n<part,act=n===part;
+   const partName=done?row.pieces[0].name:act?'여기에 놓기':'…';
+   return `<div class="imprint ${act?'active':done?'fixed':''}"><small>${esc(row.label)}</small>
+    <span>${done?item(row.pieces[0].icon):''}<b>${esc(partName)}</b></span></div>`;
+ }).join('');
+ const pieces=order(s,step.pieces,203+part*8671);
+ const canUse=available(s)&&s.paths.at(-1)===1&&availablePieces(s).length>1;
+ const buttons=pieces.map(t=>{
+   const done=s.d.missed?.includes(t.id);
+   return btn('fit:'+part+':'+t.id,item(t.icon)+'<span>'+esc(t.name)+'</span>',
+       'piece',done?'disabled':'');
+ }).join('');
+ const type=puzzle.timeline?' timeStrip':'';
+ sheet(puzzle.title,`사건 ${two(c.i+1)} · ${c.title}`,
+  evidence()+`<div class="pressRow${type}">${placed}</div>
+  <p class="task" aria-live="polite"><b class="number">${part+1} / ${puzzle.steps.length}</b> ${esc(step.prompt)}</p>
+  <div class="pieceTray">${buttons}</div><div id="feedback" aria-live="polite"></div>`,
+  small('hint',svg('bulb',18)+' 힌트')+(canUse?small('gear','오답 하나 지우기'):'')+small('read','이야기 다시 읽기'),
+  a=>{
+    if(a==='hint'){showHint();return}
+    if(a==='gear'){applyTool(s);sync();return workbench()}
+    if(a==='read')return reread(c,workbench);
+    if(!a.startsWith('fit:'+part+':'))return;
+    const id=Number(a.split(':')[2]);
+    const result=place(s,id);
+    if(!result)return;
+    if(result==='complete')return solvedCase();
+    sync();
+    if(result==='next'){fx('press');workbench();panel.querySelector('.pieceTray')?.scrollIntoView({block:'nearest'});return}
+    panel.querySelector('[data-do="'+a+'"]').disabled=true;
+    if(availablePieces(s).length===1)panel.querySelector('[data-do="gear"]')?.remove();
+    fx('invalid');response(step.pieces[id].hint);
+  },{icon:puzzle.icon,type:'quiz',style:'bench'});
+}
+function solvedCase(){
+ s.d.area=0;fx('match');sync();drawHUD();reward();
 }
 function quiz(){
  if(s.phase!=='search'||s.d.pins.length!==2)return;
+ if(puzzleFor(s))return workbench();
  const opts=order(s,c.p.options);
  const wrong=id=>s.d.wrong.includes(id)||s.d.excluded===id;
  const answers=opts.map((o,i)=>choiceRow('pick:'+o.id,o.text,wrong(o.id)?'×':i+1,wrong(o.id)?'wrong':'',wrong(o.id)?'disabled':'')).join('');
- const canUse=available(s)&&s.paths.at(-1)===1;
+ const canUse=available(s)&&s.paths.at(-1)===1&&s.d.wrong.length<2;
  sheet('두 단서로 추리하기',`사건 ${two(c.i+1)} · ${c.title}`,
    evidence()+`<p class="question">${esc(c.p.question)}</p><div class="responses">${answers}</div><div id="feedback" aria-live="polite"></div>`,
    small('hint',svg('bulb',18)+' 힌트')+(canUse?small('gear','오답 하나 지우기'):'')+small('read','이야기 다시 읽기'),
    a=>{
-     if(a==='hint'){s.d.hint=true;sync();response(c.p.hint);return}
+     if(a==='hint'){showHint();return}
      if(a==='gear'){applyTool(s);sync();return quiz()}
      if(a==='read')return reread(c,quiz);
      if(!a.startsWith('pick:'))return;
@@ -234,15 +312,16 @@ function quiz(){
        const el=panel.querySelector('[data-do="'+a+'"]');el.disabled=true;el.classList.add('wrong');el.firstElementChild.textContent='×';
        fx('invalid');sync();response(c.p.options.find(o=>o.id===id).feedback+' 다른 답을 골라 보자.');return;
      }
-     if(result===true){s.d.area=0;fx('match');sync();drawHUD();reward()}
+     if(result===true)solvedCase();
    },{type:'quiz',icon:3});
 }
 function reward(){
  const opt=c.p.options.find(o=>o.id===c.p.solution.option);
  const rec=s.records[c.i];
+ const skill=c.i===1?'<div class="objective">'+item(17)+'<div><b>새 능력 · 빨간 연필</b><p>추리할 때 힌트를 누르면 두 단서에서 눈여겨볼 말에 밑줄이 생겨.</p></div></div>':'';
  sheet('사건 해결',`${two(c.i+1)} / 16 · ${c.title}`,
    `<div class="award"><span>${svg('star',30)}</span><div><b>기록자의 별 +1</b><small>경험치 +60 · Lv. ${level(s)}</small></div></div>
-   <p class="task">${esc(opt.text)}</p><p>${esc(opt.feedback)}</p>
+   ${skill}<p class="task">${esc(opt.text)}</p><p>${esc(opt.feedback)}</p>
    <div class="fact"><b>${esc(c.history.title)} · 실제 역사</b>${p(c.fact)}</div>
    <details class="post"><summary>도착한 편지 · ${esc(c.letter.from)}</summary>${p(c.letter.lines[rec.memory])}</details>`,
    small('chat','한마디 더 듣기')+button('story','뒷이야기 읽기'),
@@ -263,7 +342,7 @@ function aftermath(){
 }
 function interlude(){
  const extra=c.extra;
- const opts=extra.paths.map((path,k)=>btn('path:'+k,`${item(k?13:4)}<span><b>${esc(path.label)}</b><small>${gearNames[c.ch][k]} · ${k?'추리할 때 오답 하나 지우기':'단서 하나 바로 찾기'}</small></span>`,'path')).join('');
+ const opts=extra.paths.map((path,k)=>btn('path:'+k,`${item(gearIcons[c.ch][k])}<span><b>${esc(path.label)}</b><small>${gearNames[c.ch][k]} · ${k?'추리할 때 오답 하나 지우기':'단서 하나 바로 찾기'}</small></span>`,'path')).join('');
  sheet(extra.title,'갈림길 · 다음 사건의 선물',
   `<div class="spread"><div class="memoryArt"><img src="${taleArt(c)}" alt="${esc(extra.alt)}"></div><div>${items(extra.opening)}<div class="responses">${opts}</div></div></div>`,
   '',a=>{
@@ -288,10 +367,69 @@ function finalChoice(){
  <p>허락받은 이야기만 골라 이웃에게 전하자. 어떤 방법을 고를까?</p><div class="responses">${acts}</div>`,
  '',a=>{
     if(!a.startsWith('ending:'))return;
-    const end=endings.find(e=>e.id===a.slice(7));fx('press');
-    story({art:'art/interlude-1945.webp',title:end.title,sub:'다정의 선택',pages:end.body,last:'2026년 도서관으로',
-      end:()=>{chooseEnding(s,end.id);commit('2026년 · 이제 윤슬의 차례야.',true)},back:finalChoice});
+    if(a==='ending:signed')return printing();
+    if(a==='ending:voices')readingList();
  },{icon:4});
+}
+function publishStory(id){
+ const end=endings.find(e=>e.id===id);
+ fx(id==='signed'?'press':'chime');
+ story({art:'art/interlude-1945.webp',alt:c.extra.alt,title:end.title,sub:'다정의 선택',pages:end.body,last:'2026년 도서관으로',
+   end:()=>{chooseEnding(s,end.id);commit('2026년 · 이제 윤슬의 차례야.',true)},back:finalChoice});
+}
+function printing(){
+ const name='한막례';
+ const letters=order(s,Array.from(name+'옥은'),777);
+ let word='';
+ function print(){
+   const ready=word===name;
+   const slots=Array.from(name,(_,i)=>`<span class="${word[i]?'':'open'}">${word[i]||' '}</span>`).join('');
+   const keys=letters.map((v,k)=>btn('type:'+k,v,'key',word.includes(v)||ready?'disabled':'')).join('');
+   sheet('스물여섯 해 만에 돌아온 이름','1945년 · 모란인쇄소',`
+    <blockquote>“그때 신발을 기운 사람은 나 한막례였다고, 이제는 내 이름을 써도 좋다.”</blockquote>
+    <p class="center tiny">${ready?'활자판이 완성됐어. 인쇄기를 눌러 이름을 돌려주자.':'할머니가 허락한 이름 석 자를 순서대로 눌러 줘.'}</p>
+    <div class="board" aria-live="polite">${slots}</div><div class="tiles">${keys}</div>
+    <div id="feedback" aria-live="polite"></div>`,
+    small('back','결말 다시 고르기')+(ready?button('finish','인쇄기 누르기'):small('clear','다시 놓기')),
+    a=>{
+      if(a==='back')return finalChoice();
+      if(a==='finish'&&ready)return publishStory('signed');
+      if(a==='clear'){word='';return print()}
+      if(!a.startsWith('type:')||ready)return;
+      const next=letters[+a.slice(5)];
+      if(next!==name[word.length]){
+        fx('invalid');response('할머니가 직접 쓰신 글에서 ‘나’ 다음에 놓인 이름을 천천히 읽어 봐.');return;
+      }
+      word+=next;fx('wood');print();
+    },{icon:27,back:finalChoice});
+ }
+ print();
+}
+function readingList(){
+ const approved=[
+   ['한막례 · 신발에 천을 덧댄 일',12],
+   ['보람 · 학생들이 모퉁이를 돌던 순간',1],
+   ['순주 · 모퉁이 너머에서 맞잡은 손',40]
+ ];
+ const chosen=new Set();
+ function render(){
+   const rows=order(s,[0,1,2],319).map(i=>btn('allow:'+i,item(approved[i][1])+
+     `<span>${approved[i][0]}</span>${chosen.has(i)?svg('check'):''}`,'path '+(chosen.has(i)?'checked':''),'aria-pressed="'+chosen.has(i)+'"')).join('');
+   sheet('낭독할 원고 고르기','1945년 · 모란인쇄소 문턱',`
+     <p>막례 할머니는 신발 이야기를, 보람이는 자기가 본 곳까지 읽어도 좋다고 했어. 순주에게서는 아직 답이 없어.</p>
+     <p class="task">허락받은 원고 두 장을 골라 줘. (${chosen.size}/2)</p>
+     <div class="responses">${rows}</div><div id="feedback" aria-live="polite"></div>`,
+     small('back','결말 다시 고르기')+(chosen.size===2?button('finish','낭독회 열기'):''),
+     a=>{
+       if(a==='back')return finalChoice();
+       if(a==='finish'&&chosen.size===2)return publishStory('voices');
+       if(!a.startsWith('allow:'))return;
+       const who=+a.slice(6);
+       if(who===2){fx('thread');response('순주의 원고에는 빨간 실을 한 번 둘러 놓자. 대답이 올 때까지 말이야.');return}
+       chosen.has(who)?chosen.delete(who):chosen.add(who);fx('paper');render();
+     },{icon:19,back:finalChoice});
+ }
+ render();
 }
 function today(){
  if(s.phase==='finished')return report();
@@ -351,7 +489,7 @@ function catPuzzle(){
       if(chosen.map(k=>letters[k]).join('')!==missing){chosen=[];fx('invalid');return render('이 글자를 넣으면 말이 어색해. 다른 활자를 써 볼까?')}
       s.d.star=true;sync();drawHUD();fx('chime');
       sheet('활자 복원 성공!',`경험치 +20 · 모은 활자 ${stars(s)} / 16`,
-        `<div class="board">${Array.from(answer).map(k=>'<span>'+k+'</span>').join('')}</div>${p(why)}<p class="tiny">가방에 활자를 넣었어. 다음 사건에서도 고양이를 찾아봐!</p>`,
+        `<div class="board">${Array.from(answer).map(k=>'<span>'+k+'</span>').join('')}</div>${p(why)}<p class="tiny">이번 사건에서는 고양이가 함께 다녀. 지도에 발자국이 나타나는 물건을 찾아봐!</p>`,
         button('ok','탐색 계속하기'),close,{icon:14});
     },{icon:9});
  }
@@ -367,6 +505,7 @@ function advice(){
 }
 function reread(cc,back=close){
  const pages=opening(cc,s.paths);
+ if(cc.i===0)pages.unshift(foreword);
  const done=s.records[cc.i];
  if(done)pages.push(...cc.p.aftermath,...(cc.n===1?cc.v.closing:[]));
  story({title:cc.title,art:cc.art,alt:cc.scene.alt,sub:cc.year+'년 · 다시 읽기',words:cc.words,pages,end:back,back,last:'돌아가기'});
@@ -379,7 +518,7 @@ function mapView(){
    const disabled=!currentMap&&s.phase!=='search';
    return btn(currentMap?'stay':'door',`<img alt="" src="world/${key}.webp"><span><b>${placeNames[key]}</b><small>${currentMap?'현재 위치':disabled?'이야기를 읽으면 열려':'이동하기'}${s.phase==='search'?` · 단서 ${pins}/1`:''}</small></span>`,'mapPlace '+(currentMap?'here':''),disabled?'disabled':'');
  };
- const entries=list.filter(t=>!t.portal).map(t=>btn(t.key,`${t.sprite?face(t.sprite,t.frame):item(t.object)}<span>${esc(t.name)}</span>${t.done?svg('check'):t.main?svg('quest'):''}`,'mapItem')).join('');
+ const entries=list.filter(t=>!t.portal).map(t=>btn(t.key,`${t.sprite?face(t.sprite,t.frame):item(t.object)}<span>${esc(t.name)}</span>${t.done?svg('check'):t.paw?svg('paw'):t.main?svg('quest'):''}`,'mapItem')).join('');
  sheet('탐색 지도',modern(s)?'2026년 서울':`${c.year}년 · ${c.city}`,
   `<div class="locations">${(modern(s)?['library']:c.maps).map(areaButton).join('')}</div>
    <p class="task">만나거나 조사할 대상을 눌러 봐.</p><div class="mapList">${entries}</div>`,
@@ -424,34 +563,34 @@ function book(tab='notes'){
 }
 function bag(){
  const collectible=available(s),kind=s.paths.at(-1);
- const tool=s.phase==='search'&&collectible&&((kind===0&&s.d.pins.length<2)||(kind===1&&s.d.wrong.length<2));
- const info=collectible&&!solved(s)?`<div class="objective">${item(kind?13:4)}<div><b>이번 사건의 선물 · ${collectible}</b><p>${kind?'틀린 추리 하나를 지워 줘.':'단서 한 개를 대신 찾아 줘.'} ${s.phase==='meet'?'조사를 시작하면 쓸 수 있어.':'한 번만 쓸 수 있어.'}</p></div></div>`:'';
- const objects=s.paths.map((k,i)=>`<span>${item(k?13:4)}${gearNames[i][k]}</span>`).join('');
- const found=chapters.filter(t=>s.records[t.i]?.star||s.i===t.i&&s.d.star).map(t=>`<span>${item(9)}${t.star[0]}</span>`).join('');
+ const tool=s.phase==='search'&&collectible&&((kind===0&&s.d.pins.length<2)||(kind===1&&(puzzleFor(s)?availablePieces(s).length>1:s.d.wrong.length<2)));
+ const info=collectible&&!solved(s)?`<div class="objective">${item(gearIcons[c.ch][kind])}<div><b>이번 사건의 선물 · ${collectible}</b><p>${kind?'틀린 추리 하나를 지워 줘.':'단서 한 개를 대신 찾아 줘.'} ${s.phase==='meet'?'조사를 시작하면 쓸 수 있어.':'한 번만 쓸 수 있어.'}</p></div></div>`:'';
+ const objects=s.paths.map((k,i)=>`<span>${item(gearIcons[i][k])}${gearNames[i][k]}</span>`).join('');
+ const collected=chapters.filter(t=>s.records[t.i]?.star||s.i===t.i&&s.d.star).map(t=>`<span>${item(27)}${t.star[0]}</span>`).join('');
  const name=modern(s)?'윤슬':c.hero.name;
  sheet('기록자의 가방',`${s.run}번째 여정 · 경험치 ${xp(s)}`,`
   <div class="heroBio">${face(modern(s)?'now':c.sprite)}<div><b>${name} · Lv. ${level(s)} ${rank(s)}</b>
    ${p(modern(s)?'모란인쇄소의 기록을 읽고, 친구 지우와 함께 책을 만드는 5학년 기록자.':c.hero.bio)}
    <span class="meter"><i style="width:${xp(s)%100}%"></i></span><small>다음 레벨까지 경험치 ${100-xp(s)%100}</small></div></div>
    ${info}
+   ${level(s)>=3?'<p class="tiny">획득한 능력 · 추리할 때 힌트를 누르면 빨간 연필이 중요한 말을 짚어 줘.</p>':''}
    <h3>갈림길에서 받은 선물 · ${s.paths.length} / 8</h3>
    <div class="inventory">${objects||'<p>첫 사건을 풀고 다음 조사에 쓸 선물을 골라 봐.</p>'}</div>
-   <h3>고양이의 숨은 활자 · ${stars(s)} / 16</h3><div class="inventory">${found||'<p>고양이가 떨어뜨린 글자를 찾아 낱말을 완성해 봐.</p>'}</div>`,
+   <h3>고양이의 숨은 활자 · ${stars(s)} / 16</h3><div class="inventory">${collected||'<p>고양이가 떨어뜨린 글자를 찾아 낱말을 완성해 봐.</p>'}</div>`,
    (tool?button('use',collectible+' 쓰기'):'')+small('field','돌아가기'),a=>{
      if(a!=='use')return close();
      const id=applyTool(s);if(!id)return close();
      fx('chime');sync();drawHUD();
-     if(kind===0)foundClue(id);
+     if(kind===0)found();
      else if(s.d.pins.length===2)quiz();else commit('추리할 때 틀린 답 하나가 지워져.');
    },{icon:0});
 }
-function foundClue(id){found(id)}
 function help(){
  sheet('어떻게 플레이할까?','여백의 사람들 · 붉은 실의 약속',
  `<div class="helpRows">
   <div>${item(2)}<span><b>1. 인물을 만나자</b>느낌표가 뜬 사람을 누르면 자동으로 걸어가. 빈 땅을 누르거나 왼쪽 조이스틱을 밀어서 직접 움직여도 돼.</span></div>
   <div>${item(3)}<span><b>2. 단서를 두 개 찾자</b>빛나는 물건을 누르고 사건에 필요한 문장을 골라. 문 표시를 누르면 옆 장소로 이동해.</span></div>
-  <div>${item(1)}<span><b>3. 두 문장을 이어 보자</b>‘추리하기’를 눌러 가장 알맞은 답을 고르면 돼. 틀려도 힌트를 보고 다시 해 봐.</span></div>
+  <div>${item(1)}<span><b>3. 두 문장을 이어 보자</b>‘추리하기’를 누르고, 두 단서에 맞는 답을 고르거나 빈칸에 놓을 그림을 눌러. 틀려도 힌트를 보고 다시 해 봐.</span></div>
   <div>${item(14)}<span><b>길을 잃었다면</b>화면의 임무를 누르면 다음 목표로 가. 고양이의 활자 찾기는 건너뛰어도 좋아.</span></div>
  </div>
  <p class="tiny">키보드 · 방향키 또는 WASD로 이동, E 또는 스페이스로 말 걸기와 조사, M 지도, J 수첩, B 가방, Esc 메뉴와 닫기</p>`,
@@ -461,15 +600,16 @@ function menu(){
  const rows=[
  ['audio','소리',sound?'켜짐':'꺼짐'],['large','이야기 글자',large?'크게':'보통'],['motion','움직임 줄이기',reduced?'켜짐':'꺼짐'],
  ...(document.fullscreenEnabled?[['full','전체 화면',document.fullscreenElement?'끝내기':'시작']]:[]),
- ['help','조작 방법','보기'],['restart','새로 플레이','처음부터']
+ ['help','조작 방법','보기'],...(!practice?[['classroom','교실용 QR과 시범 플레이','열기']]:[]),['restart','새로 플레이','처음부터']
  ];
  sheet('여백의 사람들','붉은 실의 약속 · 게임 메뉴',
-  `<p class="tiny">${saved?'이 기기의 같은 브라우저에 자동으로 저장돼.':'저장이 차단된 기기야. 창을 닫으면 기록이 사라져.'} · 사건 ${s.records.length} / 16</p>
+  `<p class="tiny">${practice?'교실 시범 플레이야. 진행은 저장하지 않아.':saved?'이 기기의 같은 브라우저에 자동으로 저장돼.':'저장이 차단된 기기야. 창을 닫으면 기록이 사라져.'} · 사건 ${s.records.length} / 16</p>
   <div class="menuRows">${rows.map(([key,label,value])=>btn(key,`<span>${label}</span><b>${value}</b>`)).join('')}</div>
   <p class="tiny">1905년부터 광복까지의 역사를 바탕으로 쓴 소설이야. 실제 사건과 출처는 사건을 푼 뒤 수첩에서 볼 수 있어.</p>`,
   button('close','게임으로 돌아가기'),async a=>{
    if(a==='close')return close();
    if(a==='restart')return confirmRestart();
+   if(a==='classroom'&&!practice){window.location.assign('./classroom.html');return}
    if(a==='help')return help();
    if(a==='large')large=!large;
    if(a==='motion'){reduced=!reduced;world.sky()}
