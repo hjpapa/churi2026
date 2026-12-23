@@ -260,3 +260,12 @@ dialog.quiz{width:min(940px,94vw)}
 .path.checked svg{margin-left:auto}
 .board[aria-live] span:not(.open){color:var(--gold);background:var(--lacquer)}
 .evidence mark{color:#682112;font-weight:700;background:linear-gradient(transparent 63%,#ffcf8e 63% 93%,#be4728 93%)}
+@media(max-width:650px) and (orientation:portrait) and (max-height:745px){
+ .storyStage{grid-template-rows:32% minmax(0,1fr)}
+ .storyText{padding-block:10px 14px;gap:5px}
+ .reading h2{font-size:1.3rem}
+ .reading .rule{margin:7px 0 11px}
+ .reading .by{margin-bottom:7px}
+ .reading p{line-height:1.71}
+ .illust img{object-position:center 33%}
+}

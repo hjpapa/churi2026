@@ -67,7 +67,7 @@ function drawHUD(){
     guide.innerHTML=btn('focus',svg('walk',19)+' <span><b>신문 배달 아이</b>를 눌러 말을 걸어 봐!</span>','hintPill');
   }else if(s.phase==='search'&&(s.i===0||ready||targetKey(s)==='door')){
     const line=ready?'단서 두 개를 찾았어! 이제 추리해 보자.':targetKey(s)==='door'?'문 표시를 눌러 다른 장소로 가자.':'빛나는 물건을 눌러 단서를 찾아봐.';
-    guide.innerHTML=btn('focus',svg(ready?'bulb':'spark',19)+esc(line),'hintPill');
+    guide.innerHTML=btn('focus',svg(ready?'bulb':'spark',19)+'<span class="onMap">'+esc(line)+'</span><span class="edgeHint"></span>','hintPill');
   }
 }
 function refresh(reset=false){
@@ -121,8 +121,10 @@ function story({art,title,sub,pages,last='계속하기',end,quick,alt='',words=[
   page=Math.min(page,steps.length-1);
   const render=()=>{
     if(bookmark&&page!==s.d.page){s.d.page=page;sync()}
-    const para=steps[page];
-    const body=typeof para==='string'?para:para.body;
+    const currentPage=steps[page];
+    // Normalize text before looking up metadata such as 'sub' (a legacy String method).
+    const para=typeof currentPage==='string'?{body:currentPage}:currentPage;
+    const body=para.body;
     const image=para.art||art;
     const more=page<steps.length-1;
     const known=words.filter(([term])=>body.includes(term));

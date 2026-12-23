@@ -4,7 +4,7 @@ import {chapter,chapters,placeNames,opening,cardImg,taleArt,afterword,modernChoi
 import {fresh,current,xp,validate,begin,pin,ref,line,areaCards,applyTool,deduce,advance,chooseEnding,finish,load,save,stars} from '../dist/scripts/game.js';
 import {activeRow,availablePieces,puzzleFor,puzzles} from '../dist/scripts/puzzles.js';
 import {place} from '../dist/scripts/game.js';
-import {entities,targetKey,ground,spawnX,cameraX} from '../dist/scripts/world.js';
+import {entities,targetKey,ground,spawnX,cameraX,followProp,placeProp} from '../dist/scripts/world.js';
 const art=new Set();
 function file(path) {if(!art.has(path)){assert.ok(existsSync(new URL('../dist/'+path,import.meta.url)),path);art.add(path)}}
 const seen=new Set(),variants=new Set(),endings=new Set(),orderTable=new Set();
@@ -114,6 +114,15 @@ assert.equal(Object.keys(puzzles).length,8);
 for(const [width,height] of [[320,568],[360,800],[390,844],[430,932],[540,720],[768,1024],[844,390],[1024,768],[1180,757],[1366,768],[1920,1080]]){
  const W=Math.ceil(Math.max(width,height*1.7778)),x=spawnX(width,height),left=cameraX(width,W,x,true);
  const talk=.58*W+left,hero=x*.01*W+left;
+ if(width<height){
+   for(const px of [27,32,73,74]){
+     const start=px===32||px===73?50:51.9;
+     const target=placeProp(width,W,px,53,true).x;
+     const xShift=followProp(width,W,start,target);
+     const center=target*.01*W+xShift;
+     assert.ok(center>58&&center<width-58,'first pickup '+width+'x'+height+' '+center);
+   }
+ }
  assert.ok(hero>50&&talk<width-Math.min(90,width*.23)&&talk-hero>82,'talk out of frame '+width+' '+height+' '+hero+' '+talk);
 }
 for(let n=0;n<48;n++)file('world/icons-'+n+'.webp');

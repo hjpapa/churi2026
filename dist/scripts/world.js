@@ -85,9 +85,22 @@ export function cameraX(width,fieldWidth,x,talk){
   const frame=talk?Math.max(0,Math.min(58-x,36*width/fieldWidth))*0.5:0;
   return clamp(width*.5-fieldWidth*(x+frame)*.01,width-fieldWidth,0);
 }
+// Keep a paper clue and its label in view alongside the hero on a narrow screen.
+// This only affects staging. Evidence identity and order in each room stay fixed.
+export function placeProp(width,fieldWidth,x,y,hasSpeaker){
+  const extent=40*width/fieldWidth;
+  const framed=clamp(x,50-extent,50+extent);
+  return {x:framed,y:hasSpeaker&&x>50&&framed<68?Math.min(41,y):y};
+}
+export function followProp(width,fieldWidth,x,target){
+  const delta=(target-x)*.01*fieldWidth;
+  const center=clamp(.5*width-Math.sign(delta)*Math.max(0,Math.abs(delta)-width*.28),.20*width,.80*width);
+  return clamp(center-fieldWidth*x*.01,width-fieldWidth,0);
+}
 const offsets=[-10,0,10,-7,0,10,-9,0,9];
 export function buildWorld({state,action,fx,quiet}){
  const field=$('#field'), root=$('#world'), back=$('#back'), cast=$('#cast');
+ const guide=$('#guide');
  const player=$('#player'), hero=player.querySelector('img'), wind=$('#weather');
  const knob=$('#knob'), stick=$('#stick'), edge=$('#edge'), tap=$('#tap'), modal=$('#panel');
  const keys=new Set();
@@ -101,9 +114,22 @@ export function buildWorld({state,action,fx,quiet}){
     if(h<500)unit=Math.min(h*.225,w*.22);
     field.style.setProperty('--unit',unit+'px');
     root.style.width=W+'px';root.style.height=H+'px';
+    const hasSpeaker=group.some(t=>t.key==='talk');
+    group.forEach((t,i)=>{
+       if(!t.clue)return;
+       t.original??={x:t.x,y:t.y};
+       Object.assign(t,placeProp(w,W,t.original.x,t.original.y,hasSpeaker));
+       const el=cast.children[i];el.style.left=t.x+'%';el.style.top=t.y+'%';el.style.zIndex=Math.floor(t.y*10);
+    });
     renderPosition(true);
  }
- function camera(){return cameraX(w,W,pos.x,nowKey==='talk'||nowKey==='jiu')}
+ function camera(){
+   if(w<h&&scene===0){
+      const goal=group.find(t=>t.key===nowKey);
+      if(goal?.clue)return followProp(w,W,pos.x,goal.x);
+   }
+   return cameraX(w,W,pos.x,nowKey==='talk'||nowKey==='jiu');
+ }
  function renderPosition(snap=false) {
     const wantedX=camera();
     const wantedY=clamp(h*.61-H*(pos.y*.01),h-H,0);
@@ -115,13 +141,28 @@ export function buildWorld({state,action,fx,quiet}){
     player.style.left=pos.x+'%';player.style.top=pos.y+'%';
     player.style.zIndex=Math.floor(pos.y*10);
     const target=group.find(t=>t.key===nowKey);
-    if(!target){edge.hidden=true;return}
+    if(!target){edge.hidden=true;guide.removeAttribute('data-way');return}
     const tx=target.x*.01*W+xShift,ty=target.y*.01*H+yShift;
     const outside=tx<58||tx>w-58||ty>h-42||ty<82;
     edge.hidden=!outside;
     if(outside){
+       const side=tx<58?'left':tx>w-58?'right':ty<82?'up':'down';
+       const arrow={left:'←',right:'→',up:'↑',down:'↓'}[side];
+       const label=target.clue?'단서':target.portal?'문':'대화';
+       const where={left:'왼쪽',right:'오른쪽',up:'위쪽',down:'아래쪽'}[side];
+       if(edge.dataset.pointer!==side+label){
+         edge.dataset.pointer=side+label;
+         edge.innerHTML=`<strong>${arrow}</strong><small>${label}</small>`;
+         edge.setAttribute('aria-label',where+' '+label+'로 이동');
+       }
+       guide.dataset.way=side;
+       const hint=guide.querySelector('.edgeHint');
+       if(hint){
+          const txt=where+'의 ‘'+label+'’ 표시를 눌러 봐.';
+          if(hint.textContent!==txt)hint.textContent=txt;
+       }
        edge.style.left=clamp(tx,38,w-38)+'px';edge.style.top=clamp(ty-unit*.4,h*.43,h*.65)+'px';
-    }
+    }else guide.removeAttribute('data-way');
  }
  function sky(){
    const rain=map==='march',leaves=['press','garden','lane','spring','liberation'].includes(map);
@@ -170,7 +211,6 @@ export function buildWorld({state,action,fx,quiet}){
     if(s.d.star&&!modern(s)&&s.phase!=='solved'&&s.phase!=='choice')player.insertAdjacentHTML('beforeend',item(14,'companion'));
     group=entities(s);
     nowKey=targetKey(s);
-    edge.innerHTML=svg(nowKey==='door'?'door':nowKey==='talk'?'chat':'compass',24)+'<small>목표</small>';
     cast.innerHTML=group.map(t=>{
       const type=t.sprite?'person':t.portal?'gate':t.cat?'animal':'pickup';
       const tag=t.main&&!t.portal&&t.sprite?'<i class="bang">!</i>':'';

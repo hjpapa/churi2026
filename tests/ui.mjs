@@ -43,7 +43,11 @@ function tap(key){
  if(process.env.DEBUG) console.log(key,document.querySelector("#player").style.cssText,frames.length,$("#panel").open,$("#heading")?.textContent);
  assert.equal(errors.length,0);
  assert.ok(validate(saved()),'invalid save after '+key);
- assert.ok(!$('#panel').textContent.includes('undefined'),'undefined text '+key);
+ assert.doesNotMatch($('#panel').textContent,/undefined|NaN|\[native code\]|\[object Object\]|\bnull\b/,'unexpected output '+key);
+ if($('#panel.story')){
+   assert.ok($('.storyText header span').textContent.length>1);
+   assert.ok($('.reading p').textContent.trim().length>0);
+ }
  for(const img of document.querySelectorAll('img')){
    assert.ok(img.getAttribute('src'),'unassigned image');
    const src=img.getAttribute('src');
@@ -53,10 +57,28 @@ function tap(key){
 function forward(){let i=0;while($('#panel.story')&&i++<25)tap('next');assert.ok(i<25)}
 function close(){tap('exit')}
 await tools.boot();
+const key=(code,type='keydown')=>window.dispatchEvent(new window.KeyboardEvent(type,{code,key:code,cancelable:true,bubbles:true}));
+const playerX=()=>parseFloat($('#player').style.left);
+const initialX=playerX();
+key('ArrowRight');tick(5);key('ArrowRight','keyup');
+assert.ok(playerX()>initialX,'keyboard walking');
+key('ArrowLeft');tick(5);key('ArrowLeft','keyup');
+assert.ok(Math.abs(initialX-playerX())<1,'keyboard release');
+key('KeyM');assert.equal($('#heading').textContent,'탐색 지도');close();
+key('KeyJ');assert.equal($('#heading').textContent,'붉은 실 수첩');close();
+key('KeyB');assert.equal($('#heading').textContent,'기록자의 가방');close();
+key('KeyH');assert.equal($('#heading').textContent,'어떻게 플레이할까?');close();
+key('KeyE');tick(60);assert.ok($('#panel.story'));close();
 tap('menu');tap('large');tap('audio');tap('audio');tap('motion');tap('motion');tap('restart');tap('back');tap('close');
 tap('map');tap('cat');tap('clear');tap('later');
 tap('go:bird');tap('ok');tap('go:neighbor');tap('ok');
 tap('help');tap('ok');tap('next');tap('back');close();
+tap('focus');tap('next');tap('next');
+assert.equal(saved().d.page,2);
+assert.match($('.storyText header span').textContent,/1905년/);
+const paragraph=$('.reading p').textContent;
+close();await tools.boot(360,780,localStorage.getItem(SLOT));tap('focus');
+assert.equal($('.reading p').textContent,paragraph);tap('back');tap('back');close();
 const snapshots=[];
 for(let loop=0;loop<2;loop++){
  const choice=loop===0?0:1;
@@ -72,6 +94,11 @@ for(let loop=0;loop<2;loop++){
    tap('focus');
    if(loop)tap('quick');else forward();
    tap('choose:'+choice);tap('play');
+   if(n===0){
+      assert.ok($('#player img.companion'));
+      assert.equal($('#edge').hidden,true);
+      assert.equal($('#guide').hasAttribute('data-way'),false);
+   }
    tap('book');tap('read');forward();tap('letters');tap('notes');close();
    tap('bag');
    if(n%2&&n!==1)tap('use');else tap('field');
@@ -92,6 +119,7 @@ for(let loop=0;loop<2;loop++){
      assert.equal(load().i,n);assert.equal(load().d.pins.length,2);
    }
    tap('focus');tap('read');forward();tap('hint');
+   if(n>1)assert.equal(document.querySelectorAll('.evidence mark').length,2,'ability '+n);
    if(n===0)tap('pick:'+c.p.options.find(o=>o.id!==c.p.solution.option).id);
    if(puzzleFor(load())){
      const run=puzzleFor(load());
@@ -131,5 +159,17 @@ for(let loop=0;loop<2;loop++){
  assert.equal(load().records.length,0);assert.equal(load().i,0);
 }
 assert.equal(load().unlocked.length,2);
+assert.equal(saved().run,3);
+const oldSave=localStorage.getItem(SLOT);
+await tools.boot(380,645,oldSave);
+tap('focus');tap('quick');tap('choose:1');tap('play');
+assert.equal(saved().d.page,0);
+assert.ok($('#edge').hidden);
+const dir=parseFloat($('.node.pickup.lead').style.left)>50?'ArrowLeft':'ArrowRight';
+key(dir);tick(60);key(dir,'keyup');tick(25);
+assert.ok(!$('#edge').hidden);
+assert.match($('#edge').textContent,/단서/);
+assert.match($('.edgeHint').textContent,/쪽의 ‘단서’/);
+$('#edge').click();tick(70);assert.ok($('#panel.clue'));close();
 console.log('Passed · '+taps+' DOM actions, all 32 case playthroughs, help, talking, motion, keyboard focus, maps, tools, hints, wrong guesses, optional typesetting, both endings, review, restart and reload.');
 

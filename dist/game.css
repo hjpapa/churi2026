@@ -207,3 +207,13 @@ svg{flex:none;vertical-align:middle}
 }
 #player .companion{position:absolute;bottom:0;left:-17%;width:38%;height:auto;filter:drop-shadow(1px 2px 2px #32110c99)}
 .pickup.tracked:not(.taken) .shine{background:#7a291d;border:2px solid #ffdb88;color:#ffe295;animation:none;border-radius:50%;padding:4px;top:-15px;right:-12px}
+#edge:not([hidden]){width:58px;line-height:1.12;gap:3px;padding:6px;box-shadow:0 2px 0 #3b2213,0 0 12px #ffcc57a6}
+#edge strong{font-size:1.55rem;line-height:1}
+#edge small{color:white;font-size:.94rem;font-weight:700}
+#guide .edgeHint,#guide[data-way] .onMap{display:none}
+#guide[data-way] .edgeHint{display:inline}
+#guide[data-way] .hintPill{background:#14312ef2;border-color:#ffe3a3}
+@media(max-height:630px),(max-width:760px){
+ .inside #edge{width:64px;padding-block:8px}
+ .inside #edge small{font-size:1rem}
+}

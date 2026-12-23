@@ -1,6 +1,6 @@
 # 여백의 사람들 RPG · 붉은 실의 약속
 
-초등학교 5학년을 위한 한국 근현대사 추리 모험. [게임 열기](https://yeobaek-rpg.jjpapa2024.chatgpt.site/) · [교실 안내 화면](https://yeobaek-rpg.jjpapa2024.chatgpt.site/classroom.html)
+초등학교 5학년을 위한 한국 근현대사 추리 모험. [게임 열기](https://yeobaek-rpg.jjpapa2024.chatgpt.site/) · [교실 안내 화면](https://yeobaek-rpg.jjpapa2024.chatgpt.site/classroom)
 
 1905년 모란인쇄소에 신문 배달 아이가 뛰어온다. 옥분과 딸 은서, 손녀 다정이 남긴 기록을 따라 1945년까지 16개 사건을 푼다. 2026년 도서관에서 윤슬이 친구의 이야기를 다루며 마지막 약속을 지킨다. 실제 사건과 허구의 가족사를 구분했다. 역사 설명과 출처는 사건을 푼 뒤 수첩에서 찾을 수 있다.
 
