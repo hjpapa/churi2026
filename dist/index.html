@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#122a31">
+<meta name="description" content="신문 한 장에서 시작된 세 세대의 이야기. 모란인쇄소를 탐험하며 16개 사건을 해결하세요.">
+<title>여백의 사람들 RPG · 붉은 실의 약속</title>
+<link rel="icon" href="world/icons-4.webp">
+<link rel="preload" as="image" href="world/press.webp" fetchpriority="high">
+<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<main id="game" aria-label="여백의 사람들 · 붉은 실의 약속">
+  <div id="field" role="group" aria-label="탐색 화면" tabindex="-1">
+    <div id="world">
+      <img id="back" draggable="false" alt="">
+      <div id="cast"></div>
+      <div id="player"><div id="marker"></div><img alt="" draggable="false"><b></b></div>
+      <div id="tap"></div>
+    </div>
+    <div id="weather" aria-hidden="true"></div>
+    <div id="shade"></div>
+    <div id="hud"></div>
+    <div id="stick" aria-hidden="true"><div class="rose"><i></i><i></i><i></i><i></i></div><div id="knob"></div></div>
+    <button id="edge" hidden></button>
+    <div id="guide"></div>
+  </div>
+  <div id="bar" role="status" aria-live="polite"></div>
+  <div id="fade" aria-hidden="true"></div>
+  <dialog id="panel" aria-labelledby="heading"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="boot"><img width="86" height="86" src="world/icons-4.webp" alt=""><strong>여백의 사람들</strong><span>붉은 실의 약속</span><small>모란인쇄소의 문을 여는 중…</small></div>
+</main>
+<noscript>게임을 실행하려면 자바스크립트를 켜 주세요.</noscript>
+<script type="module" src="scripts/app.js"></script>
+</body></html>

@@ -1,0 +1,268 @@
+import { $,svg,esc,item,face,btn } from './ui.js';
+import { current,loc,modern,areaCards,ref,clamp } from './game.js';
+import { placeNames } from './story.js';
+
+// Coordinates express the location of feet, not the center of a sprite.
+// Irregular walk zones prevent stepping into walls or market stalls.
+const outside=[[10,57,59],[20,52,64],[28,48,87],[42,46,91],[60,46,83],[73,46,80],[81,40,65],[87,54,60]];
+const inside=[[20,58,68],[24,44,89],[50,43,91],[73,44,85],[78,53,75]];
+const grids={
+  press:outside, spring:outside, march:outside, liberation:[[15,57,58],[27,52,83],[50,52,92],[73,53,84],[85,55,68]],
+  garden:[[15,54,62],[29,43,78],[46,39,81],[55,32,86],[67,43,81],[77,56,70]],
+  lane:[[10,57,64],[27,44,81],[40,42,85],[57,32,88],[67,45,80],[84,55,68]],
+  street:[[12,42,69],[28,40,90],[67,39,90],[86,46,61]],
+  home:[[24,74,86],[29,50,91],[74,49,91],[80,67,77]]
+};
+export function ground(map,x,y){
+  const range=grids[map]||inside;
+  x=clamp(x,range[0][0],range.at(-1)[0]);
+  const j=range.findIndex((a,k)=>k>0&&a[0]>=x);
+  const lo=range[j-1],hi=range[j],u=(x-lo[0])/(hi[0]-lo[0]);
+  const lerp=i=>lo[i]+u*(hi[i]-lo[i]);
+  return {x,y:clamp(y,lerp(1),lerp(2))};
+}
+const interior=['studio','night','sewing','home','library'];
+const doors={press:[49,43],spring:[49,43],march:[49,44],liberation:[52,46],lane:[78,45],garden:[55,30],street:[56,36]};
+const points={
+  press:[[27,64],[74,53]],spring:[[28,62],[75,57]],liberation:[[26,62],[72,56]],
+  studio:[[32,48],[73,64]],night:[[31,50],[73,66]],garden:[[29,46],[73,57]],
+  march:[[30,56],[76,62]],street:[[24,53],[76,55]],home:[[31,57],[73,55]],
+  sewing:[[28,52],[74,64]],lane:[[27,54],[69,56]]
+};
+export function entities(s) {
+  const c=current(s), map=loc(s);
+  if(modern(s))return [
+    {key:'jiu',name:'지우',x:58,y:61,sprite:'now',frame:9,say:s.phase==='now'?'우리 이야기도 써 볼까?':'우리 책이 완성됐어!',main:true},
+    {key:'archive',name:'오래된 인쇄기',x:31,y:44,object:1},
+    {key:'today',name:'운동화와 원고',x:76,y:64,object:5}
+  ];
+  const hunt=s.phase==='search',off=s.d.area!==0,ready=s.d.pins.length===2;
+  const list=[];
+  if(!off)list.push({key:'talk',name:c.npc,x:58,y:63,sprite:'npc',frame:c.actor,
+      say:s.phase==='meet'?c.greeting:ready?'이제 알겠어?':'',main:!hunt||ready,
+      short:[0,4,8].includes(c.actor)});
+  if(hunt){
+    const pair=areaCards(s);
+    const [px,py]=doors[map]||[48,87];
+    const other=placeNames[c.maps[1-s.d.area]];
+    const out=pair.some(card=>ref(c,card.id)&&s.d.pins.includes(card.id))&&!ready;
+    list.push({key:'door',name:other,x:px,y:py,portal:true,main:out});
+    pair.forEach((card,i)=>{
+      const [x,y]=points[map][i], index=c.p.cards.indexOf(card),isProof=!!ref(c,card.id);
+      const done=isProof?s.d.pins.includes(card.id):s.d.seen.includes(card.id);
+      list.push({key:'card:'+card.id,name:card.title,object:c.objects[index],x,y,
+        done,clue:true,main:!done&&isProof&&(s.i===0||s.d.hint||s.d.seen.length>0)});
+    });
+  }
+  if(map==='press'||map==='spring'||map==='street'){
+    list.push({key:'neighbor',name:'쌀가게 주인',x:84,y:54,sprite:'npc',frame:9,small:true});
+  }
+  if(map==='lane')list.push({key:'neighbor',name:'학생',x:40,y:44,sprite:'npc',frame:11,small:true});
+  if(map==='liberation')list.push({key:'neighbor',name:'이웃 할머니',x:81,y:60,sprite:'npc',frame:10,small:true});
+  if(!off&&!s.d.star&&!['solved','choice'].includes(s.phase))list.push({key:'cat',name:'고양이의 숨은 활자',x:interior.includes(map)?34:29,y:interior.includes(map)?78:76,object:14,cat:true});
+  if(!off&&s.phase==='meet'&&!interior.includes(map)&&map!=='garden'){
+    list.push({key:'bird',name:'까치가 떨어뜨린 쪽지',x:map==='lane'?72:32,y:map==='lane'?46:41,object:15,cat:true});
+  }
+  return list;
+}
+export function targetKey(s){
+  if(modern(s))return 'jiu';
+  if(s.phase!=='search')return 'talk';
+  if(s.d.pins.length===2)return 'solve';
+  const c=current(s), pair=areaCards(s);
+  const needed=pair.find(o=>ref(c,o.id)&&!s.d.pins.includes(o.id));
+  return needed?'card:'+needed.id:'door';
+}
+const movement={ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1],
+ ArrowRight:[1,0],KeyD:[1,0],ArrowLeft:[-1,0],KeyA:[-1,0]};
+const metric=(a,b)=>Math.hypot((a.x-b.x)*1.78,a.y-b.y);
+const offsets=[-10,0,10,-7,0,10,-9,0,9];
+export function buildWorld({state,action,fx,quiet}){
+ const field=$('#field'), root=$('#world'), back=$('#back'), cast=$('#cast');
+ const player=$('#player'), hero=player.querySelector('img'), wind=$('#weather');
+ const knob=$('#knob'), stick=$('#stick'), edge=$('#edge'), tap=$('#tap'), modal=$('#panel');
+ const keys=new Set();
+ const pos={x:44,y:64};
+ let map,actor,scene=-1,group=[],goal=null,faceDir=0,stickX=0,stickY=0,scale=1,xShift=0,yShift=0,
+     W=0,H=0,w=0,h=0,unit=0,frame=0,elapsed=0,last=0,frameKey='',footstep=0,images=[],closeKey='',nowKey='',moving=false;
+ function resize(){
+    w=field.clientWidth;h=field.clientHeight;
+    W=Math.ceil(Math.max(w,h*1.7778));H=Math.ceil(W/1.7778);
+    scale=clamp(Math.min(w/1080,h/700),.6,1.35);
+    unit=Math.min(182,Math.max(72,h*(w/h<.72?.144:.183)),w*.31);
+    if(h<500)unit=Math.min(h*.225,w*.22);
+    field.style.setProperty('--unit',unit+'px');
+    root.style.width=W+'px';root.style.height=H+'px';
+    renderPosition(true);
+ }
+ function renderPosition(snap=false) {
+    const wantedX=clamp(w*.5-W*(pos.x*.01),w-W,0);
+    const wantedY=clamp(h*.61-H*(pos.y*.01),h-H,0);
+    xShift=snap?wantedX:xShift+(wantedX-xShift)*.15;
+    yShift=snap?wantedY:yShift+(wantedY-yShift)*.15;
+    if(Math.abs(xShift-wantedX)<.3)xShift=wantedX;
+    if(Math.abs(yShift-wantedY)<.3)yShift=wantedY;
+    root.style.transform=`translate3d(${Math.round(xShift)}px,${Math.round(yShift)}px,0)`;
+    player.style.left=pos.x+'%';player.style.top=pos.y+'%';
+    player.style.zIndex=Math.floor(pos.y*10);
+    const target=group.find(t=>t.key===nowKey);
+    if(!target){edge.hidden=true;return}
+    const tx=target.x*.01*W+xShift,ty=target.y*.01*H+yShift;
+    const outside=tx<58||tx>w-58||ty>h-42||ty<82;
+    edge.hidden=!outside;
+    if(outside){
+       edge.style.left=clamp(tx,38,w-38)+'px';edge.style.top=clamp(ty-unit*.4,h*.43,h*.65)+'px';
+    }
+ }
+ function sky(){
+   const rain=map==='march',leaves=['press','garden','lane','spring','liberation'].includes(map);
+   wind.className=rain?'rain':leaves?'leaves':'dust';
+   wind.replaceChildren();
+   if(quiet())return;
+   for(let i=0;i<(rain?48:leaves?15:22);i++){
+     const drop=document.createElement('i');
+     const duration=rain?.55+Math.random()*.18:6+Math.random()*7;
+     drop.style.cssText=`left:${Math.random()*110-4}%;animation-duration:${duration}s;animation-delay:-${Math.random()*duration}s;opacity:${.24+Math.random()*.62}`;
+     wind.append(drop);
+   }
+ }
+ function setFrame(n,flip=false){
+    if(!actor)return;
+    let key=actor+'-'+n;
+    if(frameKey!==key){hero.src='world/'+key+'.webp';frameKey=key}
+    const trim=actor==='now'?[-5,4,12,-7,6,13,-5,4,12]:offsets;
+    hero.style.transform=`scaleX(${flip?-1:1}) translateX(${trim[n]}%)`;
+ }
+ function draw(reset=false){
+    stop();
+    const s=state(),c=current(s),nextMap=loc(s);
+    const nextActor=modern(s)?'now':c.sprite;
+    const switched=map!==nextMap||scene!==s.i||reset;
+    if(switched){
+      const newCase=scene!==s.i||modern(s)||reset;
+      map=nextMap;scene=s.i;
+      if(actor!==nextActor){
+        actor=nextActor;
+        images=Array.from({length:9},(_,k)=>{let im=new Image();im.src='world/'+actor+'-'+k+'.webp';return im});
+      }
+      const startX=newCase?44:49;
+      Object.assign(pos,{x:startX,y:newCase?64:(interior.includes(map)?73:53)});
+      if(newCase&&field.clientWidth/field.clientHeight<.71)pos.x=47;
+      back.src='world/'+map+'.webp';
+      back.alt=placeNames[map];
+      field.dataset.map=map;
+      faceDir=0;setFrame(0);sky();
+      const f=$('#fade');f.classList.remove('play');void f.offsetWidth;f.classList.add('play');
+    }
+    const playerName=modern(s)?'윤슬':c.hero.name;
+    player.querySelector('b').textContent=playerName;
+    player.setAttribute('aria-label',playerName);
+    group=entities(s);
+    nowKey=targetKey(s);
+    edge.innerHTML=svg(nowKey==='door'?'door':nowKey==='talk'?'chat':'compass',24)+'<small>목표</small>';
+    cast.innerHTML=group.map(t=>{
+      const type=t.sprite?'person':t.portal?'gate':t.cat?'animal':'pickup';
+      const tag=t.main&&!t.portal&&t.sprite?'<i class="bang">!</i>':'';
+      const bubble=t.say?`<span class="speech">${esc(t.say)}</span>`:'';
+      const fig=t.sprite?face(t.sprite,t.frame):t.portal?svg('door',25):item(t.object);
+      const label=t.cat||t.small?'':`<span class="nodeName">${esc(t.name)}</span>`;
+      const flag=t.done?svg('check',21):t.clue?svg('spark',18):'';
+      return btn('go:'+t.key,tag+bubble+`<span class="figure">${fig}</span>`+(flag?`<i class="shine">${flag}</i>`:'')+label,
+        `node ${type} ${t.main?'lead':''} ${t.done?'taken':''} ${t.short?'short':''} ${t.small?'minor':''}`,
+        `aria-label="${esc(t.name)}" style="left:${t.x}%;top:${t.y}%;z-index:${Math.floor(t.y*10)}"`);
+    }).join('');
+    resize();
+ }
+ function stop(){
+    keys.clear();stickX=stickY=0;goal=null;knob.style.transform='';tap.className='';moving=false;
+    if(actor)setFrame(faceDir===2?6:faceDir?3:0,faceDir===-1);
+ }
+ function interact(key){
+    if(modal.open)return;
+    if(key==='solve'){action('solve');return}
+    const t=group.find(n=>n.key===key);if(!t)return;
+    const dest=ground(map,t.x+(t.sprite?(pos.x>t.x?6.1:-6.1):0),t.y+(t.sprite?1:3));
+    goal={...dest,t};
+    if(quiet())Object.assign(pos,dest);
+ }
+ function step(dt){
+    if(modal.open||!map||document.hidden)return;
+    let dx=stickX,dy=stickY;
+    for(const key of keys){dx+=movement[key][0];dy+=movement[key][1]}
+    if(dx||dy)goal=null;
+    const speed=dt*(keys.has('ShiftLeft')?52:37);
+    let reached=false;
+    if(goal){
+      dx=(goal.x-pos.x)*1.778;dy=goal.y-pos.y;
+      if(Math.hypot(dx,dy)<=speed+.1){reached=true;}
+    }
+    const was=moving;
+    moving=!!(dx||dy)&&!reached;
+    if(moving){
+      const norm=Math.hypot(dx,dy);
+      const next=ground(map,pos.x+dx/norm*speed/1.778,pos.y+dy/norm*speed);
+      if(goal&&metric(pos,next)<.01)reached=true;
+      Object.assign(pos,next);
+      if(Math.abs(dx)>Math.abs(dy)*.8)faceDir=dx>0?1:-1;
+      else faceDir=dy<0?2:0;
+      elapsed+=dt;
+      frame=quiet()?0:[1,0,2,0][Math.floor(elapsed*9)%4];
+      footstep-=dt;
+      if(footstep<0){fx('step');footstep=.24}
+    }else frame=0;
+    if(reached&&goal){
+      const {x,y,t}=goal;goal=null;
+      Object.assign(pos,{x,y});moving=false;frame=0;
+      if(t?.sprite)faceDir=t.x>pos.x?1:-1;
+      renderPosition(quiet());
+      setFrame(faceDir===2?6:faceDir?3:0,faceDir===-1);
+      if(t){action(t.key);return}
+    }
+    if(moving||was)setFrame((faceDir===2?6:faceDir?3:0)+frame,faceDir===-1);
+    const px=clamp(w*.5-W*pos.x*.01,w-W,0),py=clamp(h*.61-H*pos.y*.01,h-H,0);
+    if(moving||was||Math.abs(xShift-px)>.2||Math.abs(yShift-py)>.2)renderPosition();
+ }
+ function tick(ms){
+    step(Math.min(.05,(ms-last)/1000));last=ms;requestAnimationFrame(tick);
+ }
+ const focusKey=()=>{
+    const candidates=group.filter(t=>!t.done&&metric(t,pos)<12.7);
+    candidates.sort((a,b)=>metric(a,pos)-metric(b,pos));
+    return candidates[0]?.key||nowKey;
+ };
+ const go=key=>{if(!key)return;interact(key)};
+ field.addEventListener('click',e=>{
+    if(modal.open||e.target.closest('button,#hud,#stick,#guide'))return;
+    const x=(e.clientX-xShift)/W*100,y=(e.clientY-yShift)/H*100;
+    goal=ground(map,x,y);
+    if(quiet()){Object.assign(pos,goal);renderPosition(true);goal=null}
+    tap.style.left=x+'%';tap.style.top=y+'%';tap.className='';void tap.offsetWidth;tap.className='mark';
+    field.focus({preventScroll:true});
+ });
+ edge.onclick=()=>go(nowKey);
+ function analog(e){
+    const r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
+    const max=r.width*.29;
+    const distance=Math.hypot(dx,dy),ratio=distance>max?max/distance:1;
+    knob.style.transform=`translate(${dx*ratio}px,${dy*ratio}px)`;
+    stickX=distance>max*.14?dx/max:0;stickY=distance>max*.14?dy/max:0;
+ }
+ stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);analog(e)};
+ stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))analog(e)};
+ stick.onlostpointercapture=()=>{stickX=stickY=0;knob.style.transform=''};
+ window.addEventListener('keydown',e=>{
+    if(modal.open||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(movement[e.code]){e.preventDefault();keys.add(e.code);field.focus({preventScroll:true});return}
+    if(e.repeat)return;
+    if((e.code==='Enter'||e.code==='Space')&&document.activeElement?.matches('button'))return;
+    if(e.code==='Space'||e.code==='KeyE'||e.code==='Enter'){e.preventDefault();go(focusKey());return}
+    const key={Escape:'menu',KeyM:'map',KeyB:'bag',KeyJ:'book',KeyH:'help'}[e.code];
+    if(key){e.preventDefault();action(key)}
+ });
+ window.addEventListener('keyup',e=>keys.delete(e.code));
+ window.addEventListener('blur',stop);
+ window.addEventListener('resize',resize);
+ document.addEventListener('visibilitychange',stop);
+ draw(true);requestAnimationFrame(tick);
+ return {draw,stop,go,sky,resize};
+}
