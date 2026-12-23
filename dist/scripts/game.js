@@ -142,13 +142,21 @@ export function finish(s){
   s.phase='finished';if(!s.unlocked.includes(s.ending))s.unlocked.push(s.ending);
 }
 // Placement stays fixed until the next playthrough, even across reloads.
+// Keep room-specific evidence near its source. The other clue goes beyond the door.
+const firstWitness=[
+  'palace','desk','paper','type','pinwheel','window','room','corner',
+  'primer','daughter','vest','map','shape','print','chair','past'
+];
+const otherWitness={0:'messenger',2:'loader',4:'knot',6:'floor',8:'chalk',10:'boy',12:'palm',14:'steps'};
 export function areaCards(s,area=s.d.area){
   const c=current(s);
   const proof=c.p.solution.proof.map(r=>c.p.cards.find(k=>k.id===r.card));
   const side=c.p.cards.filter(k=>!ref(c,k.id));
   const orderInMap=(s.seed+s.i+area)%2;
-  const hasFirst=[0,2,5,7,9,10,12,15].includes(c.i);
-  const swap=Number(!hasFirst);
-  const pair=[proof[area^swap],side[area]];
+  const alt=s.variants[c.i]&&c.alt;
+  const first=alt?otherWitness[c.i]:firstWitness[c.i];
+  const swap=proof[0].id===first?0:1;
+  const sideSwap=Number(!!alt&&[0,4].includes(c.i));
+  const pair=[proof[area^swap],side[area^sideSwap]];
   return orderInMap===0?pair:pair.reverse();
 }

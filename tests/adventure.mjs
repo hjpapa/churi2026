@@ -28,6 +28,13 @@ function run(s,pathBits,tryMiss,itemMode){
     assert.equal(c.p.solution.proof.length,2);
     assert.equal(c.p.cards.length,4);
     assert.equal(targetKey(s),'talk');
+    if(c.i===1){
+       assert.ok(areaCards(s,0).some(t=>t.id==='desk'));
+       assert.ok(areaCards(s,1).some(t=>t.id==='street'));
+    }
+    if(c.i===8)assert.ok(areaCards(s,1).some(t=>['gourd','sieve'].includes(t.id)));
+    if(c.i===10&&s.variants[c.i])assert.ok(areaCards(s,0).some(t=>t.id==='boy'));
+    if(c.i===11)assert.ok(areaCards(s,0).some(t=>t.id==='map'));
     assert.equal(begin(s,pathBits%2),true);assert.equal(begin(s,pathBits%2),false);valid(s);
     assert.equal(deduce(s,c.p.solution.option),undefined);
     if(itemMode&&i%2) {assert.ok(applyTool(s));assert.equal(applyTool(s),null)}
