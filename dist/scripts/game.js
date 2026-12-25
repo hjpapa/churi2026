@@ -1,4 +1,6 @@
 import {activeRow,availablePieces,puzzleFor,checkBoard} from './puzzles.js';
+import {finalPages} from '../story/last-page.js';
+import {stationIds} from './workshop.js';
 import {chapter,chapters,gearNames,guardianWords} from './story.js';
 
 export const SLOT='red-thread-rpg:1';
@@ -23,7 +25,7 @@ export function fresh(previous=null){
   const run=previous?previous.run+1:1;
   return {version:1,seed:seed(),run,i:0,phase:'meet',paths:[],records:[],ending:null,
     variants:chapters.map(c=>c.alt?(previous?1-previous.variants[c.i]:0):0),
-    d:entry(),modernWrong:[],unlocked:[...(previous?.unlocked||[])]};
+    d:entry(),seals:[],modernWrong:[],unlocked:[...(previous?.unlocked||[])]};
 }
 function entry(){
   return {area:0,seen:[],pins:[],memory:null,wrong:[],errors:0,hint:false,star:false,tool:false,excluded:null,read:false,part:0,missed:[],page:0};
@@ -44,8 +46,12 @@ export function validate(s){
   const distractor=k=>c.p.options.some(o=>o.id===k&&k!==c.p.solution.option);
   if(!unique(d.wrong)||!d.wrong.every(distractor)||!(d.excluded===null||distractor(d.excluded))||!Number.isInteger(d.errors)||d.errors<0||![d.star,d.hint,d.tool,d.read].every(x=>typeof x==='boolean'))return false;
   if(!checkBoard(s))return false;
+  if(d.ask!==undefined&&!bit(d.ask))return false;
+  if(s.seals!==undefined&&(!unique(s.seals)||!s.seals.every(i=>stationIds.includes(i)&&i<=s.i)))return false;
+  if(s.finalPage!==undefined&&(!Number.isInteger(s.finalPage)||s.finalPage<0||s.phase!=='finished'||s.finalPage>=finalPages(s.ending).length))return false;
+  if(s.reflection!==undefined&&(![0,1,2].includes(s.reflection)||s.phase!=='finished'))return false;
   if(d.page!==undefined&&(!Number.isInteger(d.page)||d.page<0||d.page>100))return false;
-  return s.records.every((r,i)=>r&&r.i===i&&r.variant===s.variants[i]&&bit(r.memory)&&[r.star,r.hint,r.first].every(x=>typeof x==='boolean')&&Number.isInteger(r.extra)&&r.extra>=0&&r.extra<=2);
+  return s.records.every((r,i)=>r&&r.i===i&&r.variant===s.variants[i]&&bit(r.memory)&&(r.ask===undefined||bit(r.ask))&&[r.star,r.hint,r.first].every(x=>typeof x==='boolean')&&Number.isInteger(r.extra)&&r.extra>=0&&r.extra<=2);
 }
 export function read(key,defaultValue=null){
   try{return JSON.parse(localStorage.getItem(key))??defaultValue}catch{return defaultValue}
@@ -62,7 +68,7 @@ export const modern=s=>['now','finished'].includes(s.phase);
 export const loc=s=>modern(s)?'library':current(s).maps[s.d.area];
 export const solved=s=>s.records.length>s.i;
 export function xp(s){
-  const archived=s.records.reduce((a,r)=>a+100+Number(r.star)*20+r.extra*10,0);
+  const archived=s.records.reduce((a,r)=>a+100+Number(r.star)*20+r.extra*10,0)+20*(s.seals?.length||0);
   if(solved(s))return archived;
   const c=current(s);
   return archived+s.d.pins.length*20+Number(s.d.star)*20+s.d.seen.filter(id=>!ref(c,id)).length*10;
@@ -104,7 +110,7 @@ export function deduce(s,id){
   if(id!==c.p.solution.option){
     s.d.wrong.push(id);s.d.errors++;return false;
   }
-  s.records.push({i:s.i,variant:s.variants[s.i],memory:s.d.memory,star:s.d.star,hint:s.d.hint||s.d.tool,
+  s.records.push({i:s.i,variant:s.variants[s.i],memory:s.d.memory,ask:s.d.ask,star:s.d.star,hint:s.d.hint||s.d.tool,
     first:s.d.errors===0,extra:s.d.seen.filter(k=>!ref(c,k)).length});
   s.phase='solved';return true;
 }

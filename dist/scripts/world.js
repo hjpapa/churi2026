@@ -1,5 +1,6 @@
 import { $,svg,esc,item,face,btn } from './ui.js';
 import { current,loc,modern,areaCards,ref,clamp } from './game.js';
+import { witness } from '../story/questions.js';
 import { placeNames } from './story.js';
 
 // Coordinates express the location of feet, not the center of a sprite.
@@ -29,6 +30,7 @@ const points={
   march:[[30,56],[76,62]],street:[[24,53],[76,55]],home:[[31,57],[73,55]],
   sewing:[[28,52],[74,64]],lane:[[27,54],[69,56]]
 };
+export const hasGuide=s=>!!(s.d.star||s.seals?.includes(s.i));
 export function entities(s) {
   const c=current(s), map=loc(s);
   if(modern(s))return [
@@ -37,10 +39,10 @@ export function entities(s) {
     {key:'today',name:'운동화와 원고',x:76,y:64,object:30}
   ];
   const hunt=s.phase==='search',off=s.d.area!==0,ready=s.d.pins.length===2;
-  const list=[];
-  if(!off)list.push({key:'talk',name:c.npc,x:58,y:63,sprite:'npc',frame:c.actor,
+  const list=[],guide=hasGuide(s);
+  if(!off)list.push({key:'talk',name:c.npc,x:58,y:63,...witness(c),
       say:s.phase==='meet'?c.greeting:ready?'이제 알겠어?':'',main:!hunt||ready,
-      short:[0,4,8].includes(c.actor)});
+      short:[0,4,5,10,11].includes(c.i),toddler:c.i===9});
   if(hunt){
     const pair=areaCards(s);
     const [px,py]=doors[map]||[45,83];
@@ -51,7 +53,7 @@ export function entities(s) {
       const [x,y]=points[map][i], index=c.p.cards.indexOf(card),isProof=!!ref(c,card.id);
       const done=isProof?s.d.pins.includes(card.id):s.d.seen.includes(card.id);
       list.push({key:'card:'+card.id,name:card.title,object:c.objects[index],x,y,
-        done,clue:true,paw:!done&&isProof&&s.d.star,main:!done&&isProof&&(s.i===0||s.d.star||s.d.hint||s.d.seen.length>0)});
+        done,clue:true,paw:!done&&isProof&&guide,main:!done&&isProof&&(s.i===0||guide||s.d.hint||s.d.seen.length>0)});
     });
   }
   if(map==='press'||map==='spring'||map==='street'){
@@ -59,7 +61,7 @@ export function entities(s) {
   }
   if(map==='lane')list.push({key:'neighbor',name:'학생',x:40,y:44,sprite:'npc',frame:11,small:true});
   if(map==='liberation')list.push({key:'neighbor',name:'이웃 할머니',x:81,y:60,sprite:'npc',frame:10,small:true});
-  if(!off&&!s.d.star&&!['solved','choice'].includes(s.phase))list.push({key:'cat',name:'고양이의 숨은 활자',x:interior.includes(map)?34:29,y:interior.includes(map)?78:76,object:14,cat:true});
+  if(!off&&!s.d.star&&!['solved','choice'].includes(s.phase))list.push({key:'cat',name:'고양이의 숨은 활자',x:interior.includes(map)?34:29,y:interior.includes(map)?78:76,object:guide?27:14,cat:true});
   if(!off&&s.phase==='meet'&&!interior.includes(map)&&map!=='garden'){
     list.push({key:'bird',name:'까치가 떨어뜨린 쪽지',x:map==='lane'?72:32,y:map==='lane'?46:41,object:15,cat:true});
   }
@@ -97,6 +99,14 @@ export function followProp(width,fieldWidth,x,target){
   const center=clamp(.5*width-Math.sign(delta)*Math.max(0,Math.abs(delta)-width*.28),.20*width,.80*width);
   return clamp(center-fieldWidth*x*.01,width-fieldWidth,0);
 }
+// Stand *beside* an object or speaker, keeping the clue and the player visible.
+export function approach(map,t,pos,unit,W){
+ const pad=t.portal?0:clamp(100*unit*(t.sprite ? .8 : .66)/W,3.6,9);
+ const sign=Math.abs(pos.x-t.x)<.3?(t.x>50?-1:1):Math.sign(pos.x-t.x);
+ const preferred=ground(map,t.x+sign*pad,t.y+(t.sprite?1:4));
+ if(Math.abs(preferred.x-t.x)>=pad*.75)return preferred;
+ return ground(map,t.x-sign*pad,t.y+4);
+}
 const offsets=[-10,0,10,-7,0,10,-9,0,9];
 export function buildWorld({state,action,fx,quiet}){
  const field=$('#field'), root=$('#world'), back=$('#back'), cast=$('#cast');
@@ -104,7 +114,10 @@ export function buildWorld({state,action,fx,quiet}){
  const player=$('#player'), hero=player.querySelector('img'), wind=$('#weather');
  const knob=$('#knob'), stick=$('#stick'), edge=$('#edge'), tap=$('#tap'), modal=$('#panel');
  const keys=new Set();
- const pos={x:44,y:64};
+ const pos={x:44,y:64},cat={x:0,y:0,side:-1,clock:0,frame:-1};
+ let companion=null,glow=null;
+ const steps=[];
+ const tabby=Array.from({length:6},(_,i)=>{const pic=new Image();pic.src='world/tabby-'+i+'.webp';return pic});
  let map,actor,scene=-1,group=[],goal=null,faceDir=0,stickX=0,stickY=0,xShift=0,yShift=0,
      W=0,H=0,w=0,h=0,unit=0,frame=0,elapsed=0,last=0,frameKey='',footstep=0,images=[],nowKey='',moving=false;
  function resize(){
@@ -124,9 +137,9 @@ export function buildWorld({state,action,fx,quiet}){
     renderPosition(true);
  }
  function camera(){
-   if(w<h&&scene===0){
+   if(w<h){
       const goal=group.find(t=>t.key===nowKey);
-      if(goal?.clue)return followProp(w,W,pos.x,goal.x);
+      if(goal?.clue&&goal.main)return followProp(w,W,pos.x,goal.x);
    }
    return cameraX(w,W,pos.x,nowKey==='talk'||nowKey==='jiu');
  }
@@ -180,8 +193,42 @@ export function buildWorld({state,action,fx,quiet}){
     if(!actor)return;
     let key=actor+'-'+n;
     if(frameKey!==key){hero.src='world/'+key+'.webp';frameKey=key}
-    const trim=actor==='now'?[-5,4,12,-7,6,13,-5,4,12]:offsets;
-    hero.style.transform=`scaleX(${flip?-1:1}) translateX(${trim[n]}%)`;
+    const trim=['grown','rose'].includes(actor)?0:actor==='now'?[-5,4,12,-7,6,13,-5,4,12][n]:offsets[n];
+    hero.style.transform=`scaleX(${flip?-1:1}) translateX(${trim}%)`;
+    hero.style.translate=!quiet()&&n%3?'0 -2%':'none';
+ }
+ // A separate pursuit position lets the cat accelerate, follow a turn and
+ // settle at the player's heel. Its raised paw signals an uncollected lead.
+ function followCat(dt,snap=false){
+   if(!companion)return;
+   cat.clock+=dt;
+   const clue=group.find(t=>t.paw);
+   const found=clue&&metric(pos,clue)<22;
+   const facing=faceDir===1||faceDir===-1;
+   if(moving&&facing)cat.side=-faceDir;
+   if(found&&!moving)cat.side=clue.x>pos.x?1:-1;
+   const x=pos.x+cat.side*unit*.43/W*100,y=pos.y+unit*.025/H*100;
+   const gap=metric(cat,pos);
+   if(snap||quiet()||gap>40){cat.x=x;cat.y=y}
+   else{
+     const catchUp=1-Math.exp(-dt*9);
+     cat.x+=(x-cat.x)*catchUp;cat.y+=(y-cat.y)*catchUp;
+   }
+   const trot=moving||metric(cat,{x,y})>1.2;
+   const n=quiet()?0:trot?[3,4,5,3][Math.floor(cat.clock*10)%4]:found?2:cat.clock%3.9<.19?1:0;
+   if(cat.frame!==n){companion.src=tabby[n].getAttribute('src');cat.frame=n}
+   const dx=(cat.x-pos.x)*W*.01,dy=(cat.y-pos.y)*H*.01;
+   const hop=!quiet()&&n===4?-3:0;
+   const direction=trot&&cat.side===1?-1:1;
+   companion.style.transform=`translate3d(${dx.toFixed(1)}px,${(dy+hop).toFixed(1)}px,0) translateX(-50%) scaleX(${direction})`;
+   if(glow)glow.classList.toggle('sniff',!!found&&!moving);
+ }
+ function footprint(){
+    if(quiet())return;
+    const mark=document.createElement('i');
+    mark.className='footprint';mark.style.left=pos.x+'%';mark.style.top=pos.y+'%';
+    steps.push(mark);root.append(mark);
+    if(steps.length>6)steps.shift().remove();
  }
  function draw(reset=false){
     stop();
@@ -190,6 +237,7 @@ export function buildWorld({state,action,fx,quiet}){
     const switched=map!==nextMap||scene!==s.i||reset;
     if(switched){
       const newCase=scene!==s.i||modern(s)||reset;
+      for(const mark of steps.splice(0))mark.remove();
       map=nextMap;scene=s.i;
       if(actor!==nextActor){
         actor=nextActor;
@@ -208,31 +256,41 @@ export function buildWorld({state,action,fx,quiet}){
     player.querySelector('b').textContent=playerName;
     player.setAttribute('aria-label',playerName);
     player.querySelector('.companion')?.remove();
-    if(s.d.star&&!modern(s)&&s.phase!=='solved'&&s.phase!=='choice')player.insertAdjacentHTML('beforeend',item(14,'companion'));
+    companion=null;cat.frame=-1;
+    if(hasGuide(s)&&!modern(s)&&s.phase!=='solved'&&s.phase!=='choice'){
+      companion=document.createElement('img');companion.className='companion';companion.alt='';
+      player.append(companion);cat.side=-1;
+    }
     group=entities(s);
     nowKey=targetKey(s);
     cast.innerHTML=group.map(t=>{
       const type=t.sprite?'person':t.portal?'gate':t.cat?'animal':'pickup';
       const tag=t.main&&!t.portal&&t.sprite?'<i class="bang">!</i>':'';
       const bubble=t.say?`<span class="speech">${esc(t.say)}</span>`:'';
-      const fig=t.sprite?face(t.sprite,t.frame):t.portal?svg('door',25):item(t.object);
+      const fig=t.sprite?face(t.sprite,t.frame):t.portal?svg('door',25):t.key==='cat'&&t.object===14?face('tabby',1):item(t.object);
       const label=t.cat||t.small?'':`<span class="nodeName">${esc(t.name)}</span>`;
       const flag=t.done?svg('check',21):t.paw?svg('paw',22):t.clue?svg('spark',18):'';
       return btn('go:'+t.key,tag+bubble+`<span class="figure">${fig}</span>`+(flag?`<i class="shine">${flag}</i>`:'')+label,
-        `node ${type} ${t.main?'lead':''} ${t.done?'taken':''} ${t.short?'short':''} ${t.small?'minor':''} ${t.paw?'tracked':''}`,
+        `node ${type} ${t.main?'lead':''} ${t.done?'taken':''} ${t.short?'short':''} ${t.toddler?'toddler':''} ${t.small?'minor':''} ${t.paw?'tracked':''}`,
         `aria-label="${esc(t.name)}" style="left:${t.x}%;top:${t.y}%;z-index:${Math.floor(t.y*10)}"`);
     }).join('');
-    resize();
+    glow=cast.querySelector('.tracked');
+    resize();followCat(0,true);
  }
  function stop(){
-    keys.clear();stickX=stickY=0;goal=null;knob.style.transform='';tap.className='';moving=false;
+    keys.clear();stickX=stickY=0;goal=null;knob.style.transform='';tap.className='';moving=false;player.classList.remove('walking');
     if(actor)setFrame(faceDir===2?6:faceDir?3:0,faceDir===-1);
  }
  function interact(key){
     if(modal.open)return;
     if(key==='solve'){action('solve');return}
     const t=group.find(n=>n.key===key);if(!t)return;
-    const dest=ground(map,t.x+(t.sprite?(pos.x>t.x?6.1:-6.1):0),t.y+(t.sprite?1:3));
+    stop();
+    const dest=approach(map,t,pos,unit,W);
+    if(!quiet()){
+      tap.style.left=dest.x+'%';tap.style.top=dest.y+'%';
+      void tap.offsetWidth;tap.className='mark';
+    }
     goal={...dest,t,speed:Math.max(43,metric(pos,dest)/1.1),until:performance.now()+1250};
     if(quiet()){Object.assign(pos,dest);step(0)}
  }
@@ -249,6 +307,7 @@ export function buildWorld({state,action,fx,quiet}){
     }
     const was=moving;
     moving=!!(dx||dy)&&!reached;
+    if(moving!==was)player.classList.toggle('walking',moving);
     if(moving){
       const norm=Math.hypot(dx,dy);
       const next=ground(map,pos.x+dx/norm*speed/1.778,pos.y+dy/norm*speed);
@@ -259,12 +318,14 @@ export function buildWorld({state,action,fx,quiet}){
       elapsed+=dt;
       frame=quiet()?0:[1,0,2,0][Math.floor(elapsed*9)%4];
       footstep-=dt;
-      if(footstep<0){fx('step');footstep=.24}
+      if(footstep<0){fx('step');footprint();footstep=.24}
     }else frame=0;
     if(reached&&goal){
       const {x,y,t}=goal;goal=null;
       Object.assign(pos,{x,y});moving=false;frame=0;
-      if(t?.sprite)faceDir=t.x>pos.x?1:-1;
+      player.classList.remove('walking');
+      if(t&&!t.portal)faceDir=t.x>pos.x?1:-1;
+      followCat(dt);
       renderPosition(quiet());
       setFrame(faceDir===2?6:faceDir?3:0,faceDir===-1);
       if(t){action(t.key);return}
@@ -274,7 +335,8 @@ export function buildWorld({state,action,fx,quiet}){
     if(moving||was||Math.abs(xShift-px)>.2||Math.abs(yShift-py)>.2)renderPosition();
  }
  function tick(ms){
-    step(Math.min(goal?.t ? .22 : .06,Math.max(0,(ms-last)/1000)));last=ms;requestAnimationFrame(tick);
+    const dt=Math.min(goal?.t ? .1 : .06,Math.max(0,(ms-last)/1000));
+    step(dt);if(!modal.open&&!document.hidden)followCat(dt);last=ms;requestAnimationFrame(tick);
  }
  const focusKey=()=>{
     const candidates=group.filter(t=>!t.done&&metric(t,pos)<12.7);
@@ -285,9 +347,9 @@ export function buildWorld({state,action,fx,quiet}){
  field.addEventListener('click',e=>{
     if(modal.open||e.target.closest('button,#hud,#stick,#guide'))return;
     const x=(e.clientX-xShift)/W*100,y=(e.clientY-yShift)/H*100;
-    goal=ground(map,x,y);
+    const dest=ground(map,x,y);goal=dest;
     if(quiet()){Object.assign(pos,goal);renderPosition(true);goal=null}
-    tap.style.left=x+'%';tap.style.top=y+'%';tap.className='';void tap.offsetWidth;tap.className='mark';
+    tap.style.left=dest.x+'%';tap.style.top=dest.y+'%';tap.className='';void tap.offsetWidth;tap.className='mark';
     field.focus({preventScroll:true});
  });
  edge.onclick=()=>go(nowKey);
@@ -302,7 +364,7 @@ export function buildWorld({state,action,fx,quiet}){
  stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))analog(e)};
  stick.onlostpointercapture=()=>{stickX=stickY=0;knob.style.transform=''};
  window.addEventListener('keydown',e=>{
-    if(modal.open||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(e.defaultPrevented||modal.open||e.altKey||e.ctrlKey||e.metaKey)return;
     if(movement[e.code]){e.preventDefault();keys.add(e.code);field.focus({preventScroll:true});return}
     if(e.repeat)return;
     if((e.code==='Enter'||e.code==='Space')&&document.activeElement?.matches('button'))return;

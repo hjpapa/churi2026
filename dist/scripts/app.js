@@ -3,6 +3,11 @@ import { placeNames,chapter,chapters,opening,taleArt,cardImg,endings,modernEpilo
 import { current,read,save,optionsKey,load,level,xp,stars,rank,loc,modern,two,solved,begin,pin,ref,line,order,areaCards,available,applyTool,deduce,advance,chooseEnding,finish,fresh,place } from './game.js';
 import { activeRow,availablePieces,puzzleFor } from './puzzles.js';
 import { buildWorld,targetKey,entities } from './world.js';
+import { questions, witness, speaker } from '../story/questions.js';
+import { stations, modes, stationIds, earnSeal } from './workshop.js';
+import { playStation, medal } from './arcade.js';
+import { finalPages, promises, lastArt, lastAlt, libraryAlt } from '../story/last-page.js';
+import { rereadClue, missing } from '../story/reread.js';
 import { createSound } from './audio.js';
 
 // A classroom demonstration in its own frame must never change the teacher's journey.
@@ -12,6 +17,8 @@ const prefs=practice?{}:read(optionsKey,{});
 let sound=!practice&&prefs?.sound===true, large=prefs?.large===true, reduced=prefs?.reduced===true||matchMedia('(prefers-reduced-motion: reduce)').matches;
 const audio=createSound(), {fx}=audio;
 const panel=$('#panel'), hud=$('#hud'), guide=$('#guide');
+let endActivity;
+function release(){endActivity?.();endActivity=null}
 let saved=true,view='',handler=()=>{},leave=null,timer=0;
 const world=buildWorld({state:()=>s,action:dispatch,fx,quiet:()=>reduced});
 function options(){
@@ -44,7 +51,7 @@ function hudButton(id,img,title){
 function drawHUD(){
   const here=modern(s), data=plan(),ready=s.phase==='search'&&s.d.pins.length===2;
   const subtitle=here?'후일담':`사건 ${two(s.i+1)} / 16`;
-  const foot=here?'마지막 한 땀':c.title;
+  const foot=here?modernEpilogues[s.ending].title:c.title;
   const name=here?'윤슬':c.hero.name;
   const icon=here?'now':c.sprite;
   const xpValue=xp(s)%100;
@@ -74,6 +81,7 @@ function refresh(reset=false){
   c=current(s);drawHUD();world.draw(reset);music();
 }
 function close(){
+  release();
   if(panel.open)panel.close();
   view='';handler=()=>{};leave=null;panel.className='';panel.replaceChildren();
   $('#field').focus({preventScroll:true});refresh();
@@ -87,7 +95,7 @@ function commit(message='',reset=false){
 const button=(key,label)=>btn(key,label,'gold','data-forward');
 const small=(key,label)=>btn(key,label,'subtle');
 function popup(kind,content,onClick,back=close){
-  world.stop();
+  release();world.stop();
   view=kind;handler=onClick;leave=back;
   panel.className=kind;
   panel.innerHTML=content;
@@ -97,14 +105,67 @@ function popup(kind,content,onClick,back=close){
   panel.querySelector('#heading')?.focus({preventScroll:true});
   music();
 }
+// Keep the next part discoverable when evidence, choices, or the last line
+// falls below the fold, including when a reader enlarges the type.
+const hasMore=area=>area.scrollHeight-area.clientHeight-area.scrollTop>6;
+function pageDown(area){
+  area.scrollTop+=Math.max(44,area.clientHeight-36);
+}
+function watchPages(area,update){
+  area.addEventListener('scroll',update,{passive:true});
+  area.addEventListener('load',update,true);
+  area.addEventListener('toggle',event=>{
+    if(event.target.open)event.target.scrollIntoView({block:'nearest'});
+    update();
+  },true);
+  if(typeof ResizeObserver!=='undefined'){
+    const observer=new ResizeObserver(update);
+    observer.observe(area);
+    for(const child of area.children)observer.observe(child);
+    endActivity=()=>observer.disconnect();
+  }
+  update();
+}
+function readThrough(area,forward){
+  const label=forward.textContent;
+  const update=()=>{
+    const next=hasMore(area)?'아래로 읽기 ↓':label;
+    if(forward.textContent!==next)forward.textContent=next;
+  };
+  forward.addEventListener('click',e=>{
+    if(!hasMore(area))return;
+    e.stopPropagation();fx('paper');pageDown(area);update();
+  });
+  watchPages(area,update);
+}
+function sheetTurn(){
+  const body=panel.querySelector('.sheet>.body'),turn=panel.querySelector('.sheetTurn');
+  const update=()=>{
+    turn.hidden=body.scrollHeight<=body.clientHeight+6;
+    const more=hasMore(body);
+    const label=more?'아래로':'위로';
+    if(turn.lastElementChild.textContent!==label){
+      turn.lastElementChild.textContent=label;
+      turn.classList.toggle('toTop',!more);
+      turn.setAttribute('aria-label',more?'아래로 더 읽기':'맨 위로 돌아가기');
+    }
+  };
+  turn.addEventListener('click',()=>{
+    fx('paper');
+    if(hasMore(body))pageDown(body);else body.scrollTop=0;
+    update();
+  });
+  watchPages(body,update);
+}
 function sheet(title,kicker,body,controls,onClick,config={}){
   const {type='page',icon=1,back=close,style=''}=config;
   const titleImg=icon==null?'':item(icon);
   popup(type,`<section class="sheet ${style}">
-    <header>${titleImg}<div><small>${esc(kicker)}</small><h2 id="heading">${esc(title)}</h2></div>${ico('exit','닫기','close','dismiss')}</header>
+    <header><button type="button" class="sheetTurn" hidden><svg aria-hidden="true" viewBox="0 0 20 12"><path d="M3 3l7 6 7-6" stroke="currentColor" fill="none" stroke-linecap="round" stroke-width="3"/></svg><span></span></button>${titleImg}<div><small>${esc(kicker)}</small><h2 id="heading">${esc(title)}</h2></div>${ico('exit','닫기','close','dismiss')}</header>
     <div class="body">${body}</div>
     ${controls?'<footer>'+controls+'</footer>':''}
   </section>`,onClick,back);
+  sheetTurn();
 }
 function choiceRow(action,label,i,extra='',attrs=''){
  return btn(action,`<span class="index">${i}</span><span>${esc(label)}</span>`,'response '+extra,attrs);
@@ -116,21 +177,23 @@ function response(message,ok=false){
   target.innerHTML=svg(ok?'check':'bulb')+'<span>'+esc(message)+'</span>';
   target.scrollIntoView({block:'nearest'});
 }
-function story({art,title,sub,pages,last='계속하기',end,quick,alt='',words=[],back=close,bookmark=false},page=0){
+function story({art,title,sub,pages,last='계속하기',end,quick,alt='',words=[],back=close,bookmark=false,onPage=null},page=0){
   const steps=pages.filter(Boolean);
   page=Math.min(page,steps.length-1);
   const render=()=>{
     if(bookmark&&page!==s.d.page){s.d.page=page;sync()}
+    onPage?.(page);
     const currentPage=steps[page];
     // Normalize text before looking up metadata such as 'sub' (a legacy String method).
     const para=typeof currentPage==='string'?{body:currentPage}:currentPage;
     const body=para.body;
     const image=para.art||art;
+    const panoramic=/art\/(final-|today)/.test(image);
     const more=page<steps.length-1;
     const known=words.filter(([term])=>body.includes(term));
     const role=para.by||sub;
     const text=esc(body).replace(/“([^”]+)”/g,'<q>$1</q>');
-    popup('story',`<section class="storyStage">
+    popup('story',`<section class="storyStage${panoramic?' panorama':''}">
       <div class="illust"><img src="${image}" alt="${esc(para.alt||alt)}"><span class="frameTop"></span></div>
       <div class="storyText"><header><span>${esc(para.sub||sub)}</span>${ico('exit','닫기','close','dismiss')}</header>
         <div class="reading">
@@ -144,37 +207,45 @@ function story({art,title,sub,pages,last='계속하기',end,quick,alt='',words=[
         <footer>${page?small('back','앞장'):''}${button('next',more?(para===foreword?'1905년으로':'다음 장'):last)}</footer>
       </div></section>`,a=>{
         if(a==='next'){
-          const area=panel.querySelector('.reading');
-          if(area.scrollHeight-area.clientHeight-area.scrollTop>10){
-            area.scrollTop+=Math.max(65,area.clientHeight-36);updateNext();return;
-          }
           fx('paper');if(more){page++;render()}else end();
         }
         if(a==='back'&&page){page--;render()}
         if(a==='quick'&&quick)quick();
       },back);
-    const area=panel.querySelector('.reading'),forward=panel.querySelector('[data-do="next"]');
-    const label=forward.textContent;
-    function updateNext(){
-      const next=area.scrollHeight-area.clientHeight-area.scrollTop>10?'아래로 읽기 ↓':label;
-      if(forward.textContent!==next)forward.textContent=next;
-    }
-    area.addEventListener('scroll',updateNext);
-    area.querySelector('details')?.addEventListener('toggle',updateNext);
-    if(typeof ResizeObserver!=='undefined'){
-      const observer=new ResizeObserver(()=>{if(!area.isConnected){observer.disconnect();return}updateNext()});
-      observer.observe(area);observer.observe(area.querySelector('p'));
-    }
-    updateNext();
+    readThrough(panel.querySelector('.reading'),panel.querySelector('[data-do="next"]'));
   };
   render();
+}
+function encounter(answer=null){
+  const cast=witness(c),chosen=questions[c.i][answer];
+  const options=questions[c.i].map(([q],i)=>btn('ask:'+i,`<span>${i+1}</span>${esc(q)}`,'ask')).join('');
+  const nav=chosen?small('again','다른 질문')+button('enter',c.i===0?'첫 장 펼치기':'사건 읽기'):options;
+  popup('encounter',`<section class="exchange">
+    <header><small>${c.year}년 · ${esc(placeNames[c.maps[0]])}</small>${ico('exit','닫기','close','dismiss')}</header>
+    <div class="actors" aria-hidden="true">
+      ${face(c.sprite)}<span>${svg('chat',26)}</span>${face(cast.sprite,cast.frame)}
+    </div>
+    <div class="speechBox">
+      ${chosen?`<div class="asked">${esc(c.hero.name)}<span>${esc(chosen[0])}</span></div>`:''}
+      <div class="answerLine"><span class="speakerBadge">${face(cast.sprite,cast.frame)}</span><div>
+        <h2 id="heading">${esc(c.npc)}</h2><p>“${esc(chosen?chosen[1]:c.quote)}”</p>
+      </div></div>
+      <div class="askRow ${chosen?'answered':''}">${chosen?'':`<b>${esc(c.hero.name)} · 어떤 말을 건넬까?</b>`}${nav}</div>
+    </div></section>`,a=>{
+      if(a.startsWith('ask:')){fx('paper');return encounter(Number(a.slice(4)))}
+      if(a==='again')return encounter();
+      if(a==='enter'&&chosen){s.d.ask=answer;sync();fx('paper');meet()}
+    });
 }
 function meet(fromStart=false){
   if(s.phase==='solved')return reward();
   if(s.phase==='choice')return finalChoice();
   if(s.phase==='search')return s.d.pins.length===2?quiz():advice();
   if(modern(s))return today();
-  const pages=[c.i===0?foreword:{by:c.npc,body:'“'+c.quote+'”'},...opening(c,s.paths)];
+  if(s.d.ask==null&&!s.d.page&&!fromStart)return encounter();
+  const pages=opening(c,s.paths);
+  if(c.i===0)pages.unshift(foreword);
+  else if(s.d.ask==null)pages.unshift({by:c.npc,body:'“'+c.quote+'”'});
   story({art:c.art,alt:c.scene.alt,title:c.title,sub:`${c.p.date||c.year+'년'} · ${c.city}`,
     pages,words:c.words,last:'이야기 속으로',end:memory,quick:memory,bookmark:true},fromStart?0:s.d.page||0);
 }
@@ -192,13 +263,45 @@ function memory(){
     brief();
   },{type:'action',icon:4});
 }
+function arcade(i,back=close,here=false){
+  const stage=stations[i];
+  if(!stage||i>s.i)return back();
+  function win(){
+    const earned=earnSeal(s,i);
+    sync();drawHUD();fx('chime');
+    const follow=here&&s.phase==='search';
+    sheet(stage.badge,earned?'기억 배지 획득 · 경험치 +20':'다시 완성한 기억 배지',
+      `<div class="medalReveal">${medal(i)}<b>기억 배지 ${s.seals.length} / ${stationIds.length}</b></div>
+      <p class="task">${esc(stage.note)}</p>
+      ${follow?'<p class="tiny">고양이가 단서가 있는 물건에 발자국을 남겨 줄 거야.</p>':''}`,
+      small('again','한 번 더')+button('continue',follow?'조사 시작':'배지함으로'),a=>{
+        if(a==='again')return arcade(i,back,here);
+        if(follow)return commit('고양이 발자국이 찍힌 물건을 찾아봐!');
+        back();
+      },{icon:null,back:follow?close:back,type:'won'});
+  }
+  endActivity=playStation({panel,popup,i,seed:s.seed,fx,quiet:reduced,back,done:win});
+}
+function badges(){
+ const rows=stationIds.map(i=>{
+   const stage=stations[i],got=s.seals?.includes(i),locked=s.i<i;
+   return btn('arcade:'+i,`${locked?item(41):medal(i)}<span><small>사건 ${two(i+1)} · ${modes[stage.type]}</small><b>${locked?'아직 닫힌 놀이':stage.title}</b></span>
+    <strong>${locked?'잠김':got?'다시 하기':'해 보기'}</strong>`,'caseGame '+(got?'cleared':''),locked?'disabled':'');
+ }).join('');
+ sheet('인쇄소 놀이',`기억 배지 ${s.seals?.length||0} / ${stationIds.length}`,
+   `<p class="tiny">놀이를 처음 마치면 기억 배지와 경험치 20을 받아. 여기서는 몇 번을 해도 사건 진행이 바뀌지 않아.</p><div class="caseGames">${rows}</div>`,
+   button('back','모험으로 돌아가기'),a=>a==='back'?close():arcade(Number(a.slice(7)),badges),{icon:27});
+}
 function brief(){
   const memory=c.scene.actions[s.d.memory];
+  const stage=stations[c.i],offer=stage&&!s.seals?.includes(c.i);
+  const invite=offer?`<div class="inviteGame">${face('tabby',6)}<div><b>${stage.from}의 부탁 · 선택 놀이</b><p>${esc(stage.ask)}</p><small>완성하면 고양이가 단서를 찾아 줘.</small></div></div>`:'';
   sheet('첫 단서를 찾아서',c.title,
     `<blockquote>${esc(memory.memory)}</blockquote>
     <div class="objective">${item(3)}<div><b>${esc(c.mission.title)}</b>${p(c.task)}</div></div>
-    <p class="tiny">장소 두 곳에서 단서를 하나씩 찾아. 빛나는 물건을 누르고 사건과 이어지는 문장을 골라 봐.</p>`,
-    button('play','조사 시작'),()=>commit(),{icon:2,back:()=>commit()});
+    <p class="tiny">두 장소에서 단서를 하나씩 찾아. 빛나는 물건을 누르고 사건과 이어지는 문장을 골라 봐.</p>${invite}`,
+    offer?small('play','바로 조사')+button('arcade',`<span class="bonus">선택 놀이</span>${modes[stage.type]}`):button('play','조사 시작'),
+    a=>a==='arcade'?arcade(s.i,close,true):commit(),{icon:2,back:close,style:'brief'});
 }
 function clue(id){
   if(s.phase!=='search')return;
@@ -218,16 +321,20 @@ function clue(id){
     (hit&&!got?small('hint','힌트 보기'):small('field','돌아가기'))+(!hit||got?button('next','다음 목표로'):small('field','다른 곳 보기')),a=>{
       if(a==='field')return close();
       if(a==='next')return go(targetKey(s));
-      if(a==='hint'){showHint();return}
+      if(a==='hint'){showHint();if(level(s)>=3||s.d.errors)markKeyLine();return}
       if(!a.startsWith('pin:')||got)return;
       const k=+a.split(':')[1],el=panel.querySelector('[data-do="'+a+'"]');
       if(!pin(s,id,k)){
         el.disabled=true;el.classList.add('wrong');el.firstElementChild.textContent='×';
-        fx('invalid');sync();response('이 문장은 배경을 알려 줘. '+help);return;
+        fx('invalid');sync();markKeyLine();response(rereadClue[c.i][id]||help);return;
       }
       fx('match');sync();drawHUD();
       found();
     },{type:'clue',icon:hit?3:1});
+  function markKeyLine(){
+    const button=panel.querySelector('[data-do="pin:'+hit.line+'"] span:last-child');
+    if(button)button.innerHTML=evidenceLine(c,id,true);
+  }
 }
 function found(){
   const done=s.d.pins.length===2;
@@ -236,9 +343,9 @@ function found(){
    small('field','계속 탐색')+button('next',done?'추리 시작':targetKey(s)==='door'?placeNames[c.maps[1-s.d.area]]+' 가기':'다음 단서 찾기'),
    a=>a==='next'?(done?quiz():go(targetKey(s))):close(),{icon:4});
 }
-function evidenceLine(cc,id){
+function evidenceLine(cc,id,force=false){
  const text=line(cc,id);
- const marked=level(s)>=3&&s.d.hint&&cc.i===s.i?markedPhrase(cc,id,text):'';
+ const marked=force||(level(s)>=3&&s.d.hint&&cc.i===s.i)?markedPhrase(cc,id,text):'';
  if(!marked)return esc(text);
  const at=text.indexOf(marked);
  return esc(text.slice(0,at))+'<mark>'+esc(marked)+'</mark>'+esc(text.slice(at+marked.length));
@@ -251,8 +358,21 @@ function showHint(){
 function evidence(cc=c,ids=s.d.pins){
  return `<div class="evidence">${ids.map(id=>{
    const card=cc.p.cards.find(t=>t.id===id);
-   return `<article><img src="${cardImg(cc,card)}" alt=""><div><b>${esc(card.title)}</b><p>${evidenceLine(cc,id)}</p></div></article>`;
+   // A first-person statement has to travel with its speaker. The artwork and
+   // the original title stay paired even after the collection dialog closes.
+   const voices=[7,8,14].includes(cc.i);
+   return `<article><img src="${cardImg(cc,card)}" alt="${voices?esc(card.title):''}"><div><b>${esc(voices?card.source:card.title)}</b><p>${evidenceLine(cc,id)}</p></div></article>`;
  }).join('')}</div>`;
+}
+function actorMedals(cast){
+ return `<span class="pieceActors" aria-hidden="true">${cast.map(({sprite,frame})=>`<span class="piecePortrait">${face(sprite,frame)}</span>`).join('')}</span>`;
+}
+function pieceArt(piece){
+ const pair=c.i===4?[{sprite:c.sprite,frame:0},witness(c)]:c.i===7?[witness(chapters[6]),witness(c)]:null;
+ if(!pair)return item(piece.icon);
+ const who={'은서':[0],'복이':[1],'둘이 함께':[0,1],'보람':[0],'순주':[1],'두 사람 모두':[0,1]}[piece.name];
+ if(!who)return item(piece.icon);
+ return actorMedals(who.map(n=>pair[n]));
 }
 function workbench(){
  const puzzle=puzzleFor(s),part=s.d.part||0,step=activeRow(s);
@@ -260,13 +380,13 @@ function workbench(){
    const done=n<part,act=n===part;
    const partName=done?row.pieces[0].name:act?'여기에 놓기':'…';
    return `<div class="imprint ${act?'active':done?'fixed':''}"><small>${esc(row.label)}</small>
-    <span>${done?item(row.pieces[0].icon):''}<b>${esc(partName)}</b></span></div>`;
+    <span>${done?pieceArt(row.pieces[0]):''}<b>${esc(partName)}</b></span></div>`;
  }).join('');
  const pieces=order(s,step.pieces,203+part*8671);
  const canUse=available(s)&&s.paths.at(-1)===1&&availablePieces(s).length>1;
  const buttons=pieces.map(t=>{
    const done=s.d.missed?.includes(t.id);
-   return btn('fit:'+part+':'+t.id,item(t.icon)+'<span>'+esc(t.name)+'</span>',
+   return btn('fit:'+part+':'+t.id,pieceArt(t)+'<span>'+esc(t.name)+'</span>',
        'piece',done?'disabled':'');
  }).join('');
  const type=puzzle.timeline?' timeStrip':'';
@@ -317,6 +437,17 @@ function quiz(){
      if(result===true)solvedCase();
    },{type:'quiz',icon:3});
 }
+function hideOne(cc){
+ const ids=cc.p.solution.proof.map(d=>d.card);
+ const index=(s.seed+cc.i)%2;
+ const titles=ids.map(id=>cc.p.cards.find(d=>d.id===id).title);
+ return `<details class="post challenge"><summary>단서가 하나만 남았다면?</summary>
+  <p class="tiny">이 문장 하나로 어디까지 말할 수 있을까?</p>
+  ${evidence(cc,[ids[index]])}
+  <p class="task">${esc(missing[cc.i][index])}</p>
+  <details><summary>${svg('glass',19)} 가려 둔 단서 펼치기</summary>
+  ${evidence(cc,[ids[1-index]])}<p class="tiny">‘${esc(titles[index])}’와 ‘${esc(titles[1-index])}’가 각각 알려 준 것을 친구에게 한 문장씩 들려줘.</p></details></details>`;
+}
 function reward(){
  const opt=c.p.options.find(o=>o.id===c.p.solution.option);
  const rec=s.records[c.i];
@@ -325,12 +456,14 @@ function reward(){
    `<div class="award"><span>${svg('star',30)}</span><div><b>기록자의 별 +1</b><small>경험치 +60 · Lv. ${level(s)}</small></div></div>
    ${skill}<p class="task">${esc(opt.text)}</p><p>${esc(opt.feedback)}</p>
    <div class="fact"><b>${esc(c.history.title)} · 실제 역사</b>${p(c.fact)}</div>
+   ${hideOne(c)}
    <details class="post"><summary>도착한 편지 · ${esc(c.letter.from)}</summary>${p(c.letter.lines[rec.memory])}</details>`,
    small('chat','한마디 더 듣기')+button('story','뒷이야기 읽기'),
    a=>a==='chat'?chat(reward):aftermath(),{type:'success',icon:5});
 }
 function chat(back){
-  sheet(c.chat.person,'그날의 작은 대화',`<p class="task">${esc(c.chat.ask)}</p><blockquote>“${esc(c.chat.reply)}”</blockquote>`,button('ok','돌아가기'),back,{icon:5,back});
+  const cast=speaker(c);
+  sheet(c.chat.person,'그날의 작은 대화',`<p class="task">${esc(c.chat.ask)}</p><div class="afterChat">${face(cast.sprite,cast.frame)}<p>“${esc(c.chat.reply)}”</p></div>`,button('ok','돌아가기'),back,{icon:5,back});
 }
 function aftermath(){
  const pages=[...c.p.aftermath,...(c.n===1?c.v.closing:[])];
@@ -376,7 +509,7 @@ function finalChoice(){
 function publishStory(id){
  const end=endings.find(e=>e.id===id);
  fx(id==='signed'?'press':'chime');
- story({art:'art/interlude-1945.webp',alt:c.extra.alt,title:end.title,sub:'다정의 선택',pages:end.body,last:'2026년 도서관으로',
+ story({art:'art/'+id+'-night.webp',alt:id==='signed'?'막례 할머니가 이름을 찍은 책을 한 손으로 짚어 읽고 다정이 곁에서 웃는다.':'다정이 문 앞에서 원고를 읽고, 앞줄의 막례 할머니와 아이들이 손을 벌려 신발을 기운 천의 크기를 보여 준다.',title:end.title,sub:'다정의 선택',pages:end.body,last:'2026년 도서관으로',
    end:()=>{chooseEnding(s,end.id);commit('2026년 · 이제 윤슬의 차례야.',true)},back:finalChoice});
 }
 function printing(){
@@ -388,7 +521,7 @@ function printing(){
    const slots=Array.from(name,(_,i)=>`<span class="${word[i]?'':'open'}">${word[i]||' '}</span>`).join('');
    const keys=letters.map((v,k)=>btn('type:'+k,v,'key',word.includes(v)||ready?'disabled':'')).join('');
    sheet('스물여섯 해 만에 돌아온 이름','1945년 · 모란인쇄소',`
-    <blockquote>“그때 신발을 기운 사람은 나 한막례였다고, 이제는 내 이름을 써도 좋다.”</blockquote>
+    <blockquote>“그때 신발을 기운 사람은 나, 한막례란다. 이제 내 이름을 써도 좋다.”</blockquote>
     <p class="center tiny">${ready?'활자판이 완성됐어. 인쇄기를 눌러 이름을 돌려주자.':'할머니가 허락한 이름 석 자를 순서대로 눌러 줘.'}</p>
     <div class="board" aria-live="polite">${slots}</div><div class="tiles">${keys}</div>
     <div id="feedback" aria-live="polite"></div>`,
@@ -409,13 +542,13 @@ function printing(){
 }
 function readingList(){
  const approved=[
-   ['한막례 · 신발에 천을 덧댄 일',12],
-   ['보람 · 학생들이 모퉁이를 돌던 순간',1],
-   ['순주 · 모퉁이 너머에서 맞잡은 손',40]
+   ['한막례 · 신발에 천을 덧댄 일',witness(c)],
+   ['보람 · 학생들이 모퉁이를 돌던 순간',witness(chapters[6])],
+   ['순주 · 모퉁이 너머에서 맞잡은 손',witness(chapters[7])]
  ];
  const chosen=new Set();
  function render(){
-   const rows=order(s,[0,1,2],319).map(i=>btn('allow:'+i,item(approved[i][1])+
+   const rows=order(s,[0,1,2],319).map(i=>btn('allow:'+i,actorMedals([approved[i][1]])+
      `<span>${approved[i][0]}</span>${chosen.has(i)?svg('check'):''}`,'path '+(chosen.has(i)?'checked':''),'aria-pressed="'+chosen.has(i)+'"')).join('');
    sheet('낭독할 원고 고르기','1945년 · 모란인쇄소 문턱',`
      <p>막례 할머니는 신발 이야기를, 보람이는 자기가 본 곳까지 읽어도 좋다고 했어. 순주에게서는 아직 답이 없어.</p>
@@ -436,7 +569,12 @@ function readingList(){
 function today(){
  if(s.phase==='finished')return report();
  const page=modernEpilogues[s.ending];
- story({title:page.title,sub:'2026년 · 5학년 윤슬과 지우',art:modernArt(),pages:afterword(s.ending,s.records,s.paths),
+ const pages=afterword(s.ending,s.records,s.paths).map((body,i)=>{
+   if(i===1||i===2)return {body,art:i===1?taleArt(chapters[0]):chapters[0].art,alt:i===1?chapters[0].extra.alt:chapters[0].scene.alt,title:'옥분이 남긴 흔적'};
+   if(i===3)return {body,art:modernArt(),alt:'책과 기운 운동화가 놓인 도서관 창가.',title:'한 장을 더 넘기자'};
+   return {body};
+ });
+ story({title:page.title,sub:'2026년 · 5학년 윤슬과 지우',art:'art/final-library.webp',alt:libraryAlt,pages,
    last:'지우와 약속하기',end:modernQuiz});
 }
 const modernArt=()=>s.ending==='signed'?'art/today-signed.webp':'art/today.webp';
@@ -453,21 +591,61 @@ function modernQuiz(){
         if(!s.modernWrong.includes(i))s.modernWrong.push(i);
         sync();fx('invalid');modernQuiz();response(data.why[i]);return;
       }
-      finish(s);sync();fx('match');drawHUD();report();
+      finish(s);s.finalPage=0;sync();fx('match');drawHUD();lastChapter();
    },{icon:4});
+}
+function lastChapter(page=s.finalPage||0){
+ const bookmark=n=>{if(s.finalPage!==n){s.finalPage=n;sync()}};
+ story({title:'우리의 마지막 장',sub:'2026년 · 지우와 나눈 약속',art:lastArt,alt:lastAlt,
+   pages:finalPages(s.ending),last:'내 한 줄 남기기',onPage:bookmark,end:bookmarkChoice,back:report},page);
+}
+function bookmarkChoice(){
+ const choices=promises.map((t,i)=>btn('promise:'+i,item(t.icon)+`<span><b>${t.year}년 · ${t.title}</b><span>${esc(t.answer)}</span></span>`,'path promise')).join('');
+ sheet('다음에 이 책을 펼칠 아이에게','2026년 · 마지막 빈칸',
+   `<p class="task">네 마음에 남은 한 줄을 골라 줘.</p><p class="tiny">어느 쪽이든 좋아. 고른 한 줄이 내일의 이야기가 돼.</p>
+    <div class="responses">${choices}</div>`,
+   small('return','앞장으로'),a=>{
+      if(a==='return')return lastChapter(finalPages(s.ending).length-1);
+      const n=Number(a.slice(8));if(!a.startsWith('promise:')||!promises[n])return;
+      s.reflection=n;delete s.finalPage;sync();fx('thread');morning();
+   },{icon:4,back:report});
+}
+function morning(){
+ const pick=promises[s.reflection];if(!pick)return bookmarkChoice();
+ popup('horizon',`<section class="closingArt">
+   <div class="windowLight"><img src="${lastArt}" alt="${esc(lastAlt)}">${ico('exit','완주 기록으로','close','dismiss')}</div>
+   <div class="endingText">
+    <small>마지막 장 · 그다음 날</small>
+    <h2 id="heading">우리는 왜 역사를 배울까?</h2>
+    <p>${esc(pick.today)}</p>
+    <blockquote>“${esc(pick.answer)}”</blockquote>
+    <p class="lastWord">어제의 기록 덕분에, 오늘 한 사람의 이야기를 놓치지 않았다.</p>
+   </div><footer>${small('again','다른 한 줄')+button('done','완주 기록 보기')}</footer>
+   </section>`,a=>a==='again'?bookmarkChoice():report(),report);
+ readThrough(panel.querySelector('.endingText'),panel.querySelector('[data-do="done"]'));
 }
 function report(){
  const end=endings.find(e=>e.id===s.ending);
  const review=s.records.filter(r=>r.hint||!r.first);
  const list=review.map(r=>entryButton(r.i)).join('');
  sheet('붉은 실의 약속','여백의 사람들 · 완주',
-   `<div class="finalArt"><img src="${modernArt()}" alt="운동화와 공책"><div><b>${esc(end.title)}</b><p>결말 ${s.unlocked.length} / 2</p></div></div>
-    <blockquote>누군가의 말을 내 책에 싣기 전에, 그 사람에게 먼저 묻기로 했다. 그 약속을 지킨 마지막 기록자는 바로 나였다.</blockquote>
-    <div class="stats"><span><b>16 / 16</b>기록자의 별</span><span><b>${s.records.filter(t=>t.first).length} / 16</b>첫 시도 해결</span><span><b>${stars(s)} / 16</b>숨은 활자</span></div>
-    ${list?`<details class="post"><summary>힌트를 보거나 다시 도전한 사건 · ${review.length}개</summary>${list}</details>`:'<p>단서와 추리를 한 번에 맞혔어!</p>'}
+   `<div class="finalArt"><img src="${lastArt}" alt="${esc(lastAlt)}"><div><b>${esc(end.title)}</b><p>결말 ${s.unlocked.length} / 2</p></div></div>
+    ${s.reflection!=null?`<blockquote>“${esc(promises[s.reflection].answer)}”</blockquote><p class="tiny">${esc(promises[s.reflection].echo)}</p>`:''}
+    <div class="takeHome">${button('after',s.finalPage!=null?'마지막 장 이어 읽기':s.reflection!=null?'내 마지막 장 보기':'마지막 장 읽기')}${s.reflection!=null?small('replay','결말 다시 읽기'):''}</div>
+    <p class="tiny center">옥분이 펼친 신문에서 윤슬과 지우의 책까지 · 1905–2026</p>
+    ${btn('games',face('tabby',8)+`<b>인쇄소 놀이 · 기억 배지 ${s.seals?.length||0} / ${stationIds.length}</b><span>열기</span>`,'playBox')}
+    <div class="stats"><span><b>16 / 16</b>기록자의 별</span><span><b>${s.records.length*2}개</b>이어 본 단서</span><span><b>${stars(s)} / 16</b>숨은 활자</span></div>
+    ${list?`<details class="post"><summary>힌트나 선물을 쓰거나 다시 도전한 사건 · ${review.length}개</summary>${list}</details>`:'<p>단서와 추리를 한 번에 맞혔어!</p>'}
     <p class="tiny">실제 역사 속에 모란인쇄소와 가족의 이야기를 더해 만든 역사 소설이야. 인물과 대사, 편지는 창작했어.</p>`,
-   small('archive','내 기록 읽기')+button('restart','새로 플레이'),
-   a=>a==='restart'?confirmRestart():a==='archive'?book():record(+a.slice(6),report),{icon:4,type:'final'});
+   small('restart','새로 플레이')+button('archive','내 기록 읽기'),
+   a=>{
+     if(a==='restart')return confirmRestart();
+     if(a==='archive')return book();
+     if(a==='games')return badges();
+     if(a==='after')return s.finalPage!=null||s.reflection==null?lastChapter():morning();
+     if(a==='replay')return lastChapter(0);
+     if(a.startsWith('entry:'))return record(+a.slice(6),report);
+   },{icon:4,type:'final'});
 }
 function catPuzzle(){
  if(s.d.star||solved(s))return;
@@ -535,6 +713,8 @@ function record(i,back=book){
  const correct=cc.p.options.find(o=>o.id===cc.p.solution.option);
  const text=`<p class="question">${esc(cc.p.question)}</p>${evidence(cc,cc.p.solution.proof.map(t=>t.card))}
  <div class="fact"><b>${esc(correct.text)}</b>${p(correct.feedback)}</div>
+ ${hideOne(cc)}
+ ${r.ask==null?'':`<details class="post"><summary>내가 나눈 대화 · ${esc(cc.npc)}</summary>${p(questions[i][r.ask][0])}<blockquote>“${esc(questions[i][r.ask][1])}”</blockquote></details>`}
  <details class="post"><summary>그날의 편지 · ${esc(cc.letter.from)}</summary>${p(cc.letter.lines[r.memory])}</details>
  <details class="post"><summary>실제 역사 · ${esc(cc.history.title)}</summary>${p(cc.history.summary)}
  <p class="tiny">출처 · ${esc(cc.history.institution)} 〈${esc(cc.history.title)}〉</p>${cc.external?p(cc.external.summary)+`<p class="tiny">${esc(cc.external.institution)}</p>`:''}</details>`;
@@ -575,11 +755,13 @@ function bag(){
    ${p(modern(s)?'모란인쇄소의 기록을 읽고, 친구 지우와 함께 책을 만드는 5학년 기록자.':c.hero.bio)}
    <span class="meter"><i style="width:${xp(s)%100}%"></i></span><small>다음 레벨까지 경험치 ${100-xp(s)%100}</small></div></div>
    ${info}
+   ${btn('games',face('tabby',8)+`<b>인쇄소 놀이 · 기억 배지 ${s.seals?.length||0} / ${stationIds.length}</b><span>열기</span>`,'playBox')}
    ${level(s)>=3?'<p class="tiny">획득한 능력 · 추리할 때 힌트를 누르면 빨간 연필이 중요한 말을 짚어 줘.</p>':''}
    <h3>갈림길에서 받은 선물 · ${s.paths.length} / 8</h3>
    <div class="inventory">${objects||'<p>첫 사건을 풀고 다음 조사에 쓸 선물을 골라 봐.</p>'}</div>
    <h3>고양이의 숨은 활자 · ${stars(s)} / 16</h3><div class="inventory">${collected||'<p>고양이가 떨어뜨린 글자를 찾아 낱말을 완성해 봐.</p>'}</div>`,
    (tool?button('use',collectible+' 쓰기'):'')+small('field','돌아가기'),a=>{
+     if(a==='games')return badges();
      if(a!=='use')return close();
      const id=applyTool(s);if(!id)return close();
      fx('chime');sync();drawHUD();
@@ -593,6 +775,7 @@ function help(){
   <div>${item(2)}<span><b>1. 인물을 만나자</b>느낌표가 뜬 사람을 누르면 자동으로 걸어가. 빈 땅을 누르거나 왼쪽 조이스틱을 밀어서 직접 움직여도 돼.</span></div>
   <div>${item(3)}<span><b>2. 단서를 두 개 찾자</b>빛나는 물건을 누르고 사건에 필요한 문장을 골라. 문 표시를 누르면 옆 장소로 이동해.</span></div>
   <div>${item(1)}<span><b>3. 두 문장을 이어 보자</b>‘추리하기’를 누르고, 두 단서에 맞는 답을 고르거나 빈칸에 놓을 그림을 눌러. 틀려도 힌트를 보고 다시 해 봐.</span></div>
+  <div>${face('tabby',6)}<span><b>인쇄소 놀이</b>활자를 받고 실을 잇거나 인쇄판을 맞춰 봐. ‘바로 조사’를 눌러도 돼. 놓친 놀이는 가방에서 다시 할 수 있어.</span></div>
   <div>${item(14)}<span><b>길을 잃었다면</b>화면의 임무를 누르면 다음 목표로 가. 고양이의 활자 찾기는 건너뛰어도 좋아.</span></div>
  </div>
  <p class="tiny">키보드 · 방향키 또는 WASD로 이동, E 또는 스페이스로 말 걸기와 조사, M 지도, J 수첩, B 가방, Esc 메뉴와 닫기</p>`,
@@ -602,7 +785,7 @@ function menu(){
  const rows=[
  ['audio','소리',sound?'켜짐':'꺼짐'],['large','이야기 글자',large?'크게':'보통'],['motion','움직임 줄이기',reduced?'켜짐':'꺼짐'],
  ...(document.fullscreenEnabled?[['full','전체 화면',document.fullscreenElement?'끝내기':'시작']]:[]),
- ['help','조작 방법','보기'],...(!practice?[['classroom','교실용 QR과 시범 플레이','열기']]:[]),['restart','새로 플레이','처음부터']
+ ['games','인쇄소 놀이 · 기억 배지',(s.seals?.length||0)+' / '+stationIds.length],['help','조작 방법','보기'],...(!practice?[['classroom','교실용 QR과 시범 플레이','열기']]:[]),['restart','새로 플레이','처음부터']
  ];
  sheet('여백의 사람들','붉은 실의 약속 · 게임 메뉴',
   `<p class="tiny">${practice?'교실 시범 플레이야. 진행은 저장하지 않아.':saved?'이 기기의 같은 브라우저에 자동으로 저장돼.':'저장이 차단된 기기야. 창을 닫으면 기록이 사라져.'} · 사건 ${s.records.length} / 16</p>
@@ -613,6 +796,7 @@ function menu(){
    if(a==='restart')return confirmRestart();
    if(a==='classroom'&&!practice){window.location.assign('./classroom.html');return}
    if(a==='help')return help();
+   if(a==='games')return badges();
    if(a==='large')large=!large;
    if(a==='motion'){reduced=!reduced;world.sky()}
    if(a==='audio')sound=!sound;
@@ -626,7 +810,7 @@ function menu(){
 function confirmRestart(){
  const back=s.phase==='finished'?report:menu;
  sheet('새 여정을 시작할까?','새로 플레이',
-   p('이번 여정의 사건, 편지와 활자를 지우고 1905년부터 다시 시작해. 이미 본 결말의 표시는 남아.')+
+   p('이번 여정의 사건, 편지와 활자, 기억 배지를 지우고 1905년부터 다시 시작해. 이미 본 결말의 표시는 남아.')+
    p('이번에는 여덟 사건의 단서가 달라져. 갈림길에서 다른 선택도 해 볼 수 있어.'),
    small('back','취소')+btn('reset','처음부터 시작','gold'),a=>{
     if(a!=='reset')return back();
@@ -687,9 +871,14 @@ panel.addEventListener('cancel',e=>{e.preventDefault();leave?.()});
 panel.addEventListener('keydown',e=>{
  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.key==='Escape')return;
- if(view==='story'&&e.key==='ArrowLeft'){panel.querySelector('[data-do="back"]')?.click();return}
+ if(view==='encounter'&&/^[12]$/.test(e.key)){e.preventDefault();panel.querySelector('[data-do="ask:'+(Number(e.key)-1)+'"]')?.click();return}
+ if(view==='story'&&['ArrowLeft','ArrowRight'].includes(e.key)){
+   e.preventDefault();
+   const direction=e.key==='ArrowLeft'?'back':'next';
+   panel.querySelector('[data-do="'+direction+'"]')?.click();return;
+ }
  if(e.target.closest('button,summary,a,input'))return;
- if([' ','Enter'].includes(e.key)||(e.key==='ArrowRight'&&view==='story')){
+ if([' ','Enter'].includes(e.key)){
    e.preventDefault();panel.querySelector('[data-forward]')?.click();
  }
 });
@@ -697,7 +886,7 @@ options();sync();refresh();
 const ready=()=>$('#boot')?.remove();
 Promise.allSettled([$('#back'),$('#player img'),...document.querySelectorAll('.node .figure img')].map(img=>img.decode?.())).then(ready);
 setTimeout(ready,4500);
-if(s.phase==='finished')report();
+if(s.phase==='finished')s.finalPage!=null?lastChapter():report();
 if(s.phase==='choice')finalChoice();
 if(s.phase==='solved')reward();
 

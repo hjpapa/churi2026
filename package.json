@@ -4,7 +4,7 @@
   "type": "module",
   "description": "여백의 사람들 RPG · 붉은 실의 약속",
   "scripts": {
-    "test": "node tests/adventure.mjs && node tests/ui.mjs"
+    "test": "node tests/adventure.mjs && node tests/reading.mjs && node tests/arcade.mjs && node tests/ui.mjs"
   },
   "devDependencies": {
     "jsdom": "26.1.0"
