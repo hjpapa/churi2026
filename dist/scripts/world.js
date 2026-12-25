@@ -108,6 +108,11 @@ export function approach(map,t,pos,unit,W){
  return ground(map,t.x-sign*pad,t.y+4);
 }
 const offsets=[-10,0,10,-7,0,10,-9,0,9];
+// Keep the same image across a rotation, including the thumbnails on the map.
+export function backdrop(map,width,height,saveData=false){
+ const small=saveData||Math.max(width,height)<=1280&&Math.min(width,height)<=920;
+ return 'world/'+(small?'mobile/':'')+map+'.webp';
+}
 export function buildWorld({state,action,fx,quiet}){
  const field=$('#field'), root=$('#world'), back=$('#back'), cast=$('#cast');
  const guide=$('#guide');
@@ -117,11 +122,36 @@ export function buildWorld({state,action,fx,quiet}){
  const pos={x:44,y:64},cat={x:0,y:0,side:-1,clock:0,frame:-1};
  let companion=null,glow=null;
  const steps=[];
- const tabby=Array.from({length:6},(_,i)=>{const pic=new Image();pic.src='world/tabby-'+i+'.webp';return pic});
+ const pictures=new Map();
+ let stickId=null,atStart=true,safeL=0,safeR=0,pending=false;
+ const picture=key=>'world/'+key+'.webp';
+ // Leave the last frame on the screen while an uncached step arrives.
+ function sprite(el,key){
+    const src=picture(key);
+    el.dataset.frame=key;
+    if(el.getAttribute('src')===src)return;
+    if(!el.getAttribute('src')||el.dataset.actor!==key.split('-')[0]){
+       el.dataset.actor=key.split('-')[0];el.src=src;return;
+    }
+    let im=pictures.get(key);
+    if(!im){
+       im=new Image();pictures.set(key,im);
+       im.onload=()=>{if(el.dataset.frame===key&&el.isConnected)el.src=src};
+       im.onerror=()=>pictures.delete(key);
+       im.src=src;
+    }
+    if(im.complete&&im.naturalWidth)el.src=src;
+ }
  let map,actor,scene=-1,group=[],goal=null,faceDir=0,stickX=0,stickY=0,xShift=0,yShift=0,
-     W=0,H=0,w=0,h=0,unit=0,frame=0,elapsed=0,last=0,frameKey='',footstep=0,images=[],nowKey='',moving=false;
+     W=0,H=0,w=0,h=0,unit=0,frame=0,elapsed=0,last=0,frameKey='',footstep=0,nowKey='',moving=false;
  function resize(){
-    w=field.clientWidth;h=field.clientHeight;
+    const width=field.clientWidth,height=field.clientHeight;
+    if(!width||!height)return;
+    if(w!==width||h!==height)endStick();
+    w=width;h=height;
+    const styles=window.getComputedStyle(field);
+    safeL=parseFloat(styles.paddingLeft)||0; safeR=parseFloat(styles.paddingRight)||0;
+    if(atStart)pos.x=spawnX(w,h);
     W=Math.ceil(Math.max(w,h*1.7778));H=Math.ceil(W/1.7778);
     unit=Math.min(182,Math.max(72,h*(w/h<.72?.144:.183)),w*.31);
     if(h<500)unit=Math.min(h*.225,w*.22);
@@ -134,7 +164,8 @@ export function buildWorld({state,action,fx,quiet}){
        Object.assign(t,placeProp(w,W,t.original.x,t.original.y,hasSpeaker));
        const el=cast.children[i];el.style.left=t.x+'%';el.style.top=t.y+'%';el.style.zIndex=Math.floor(t.y*10);
     });
-    renderPosition(true);
+    if(goal?.t)Object.assign(goal,approach(map,goal.t,pos,unit,W));
+    renderPosition(true);followCat(0,true);animate();
  }
  function camera(){
    if(w<h){
@@ -156,10 +187,10 @@ export function buildWorld({state,action,fx,quiet}){
     const target=group.find(t=>t.key===nowKey);
     if(!target){edge.hidden=true;guide.removeAttribute('data-way');return}
     const tx=target.x*.01*W+xShift,ty=target.y*.01*H+yShift;
-    const outside=tx<58||tx>w-58||ty>h-42||ty<82;
+    const outside=tx<safeL+58||tx>w-safeR-58||ty>h-42||ty<82;
     edge.hidden=!outside;
     if(outside){
-       const side=tx<58?'left':tx>w-58?'right':ty<82?'up':'down';
+       const side=tx<safeL+58?'left':tx>w-safeR-58?'right':ty<82?'up':'down';
        const arrow={left:'←',right:'→',up:'↑',down:'↓'}[side];
        const label=target.clue?'단서':target.portal?'문':'대화';
        const where={left:'왼쪽',right:'오른쪽',up:'위쪽',down:'아래쪽'}[side];
@@ -174,7 +205,7 @@ export function buildWorld({state,action,fx,quiet}){
           const txt=where+'의 ‘'+label+'’ 표시를 눌러 봐.';
           if(hint.textContent!==txt)hint.textContent=txt;
        }
-       edge.style.left=clamp(tx,38,w-38)+'px';edge.style.top=clamp(ty-unit*.4,h*.43,h*.65)+'px';
+       edge.style.left=clamp(tx,safeL+40,w-safeR-40)+'px';edge.style.top=clamp(ty-unit*.4,h*.43,h*.65)+'px';
     }else guide.removeAttribute('data-way');
  }
  function sky(){
@@ -192,7 +223,7 @@ export function buildWorld({state,action,fx,quiet}){
  function setFrame(n,flip=false){
     if(!actor)return;
     let key=actor+'-'+n;
-    if(frameKey!==key){hero.src='world/'+key+'.webp';frameKey=key}
+    if(frameKey!==key){sprite(hero,key);frameKey=key}
     const trim=['grown','rose'].includes(actor)?0:actor==='now'?[-5,4,12,-7,6,13,-5,4,12][n]:offsets[n];
     hero.style.transform=`scaleX(${flip?-1:1}) translateX(${trim}%)`;
     hero.style.translate=!quiet()&&n%3?'0 -2%':'none';
@@ -216,7 +247,7 @@ export function buildWorld({state,action,fx,quiet}){
    }
    const trot=moving||metric(cat,{x,y})>1.2;
    const n=quiet()?0:trot?[3,4,5,3][Math.floor(cat.clock*10)%4]:found?2:cat.clock%3.9<.19?1:0;
-   if(cat.frame!==n){companion.src=tabby[n].getAttribute('src');cat.frame=n}
+   if(cat.frame!==n){sprite(companion,'tabby-'+n);cat.frame=n}
    const dx=(cat.x-pos.x)*W*.01,dy=(cat.y-pos.y)*H*.01;
    const hop=!quiet()&&n===4?-3:0;
    const direction=trot&&cat.side===1?-1:1;
@@ -241,11 +272,13 @@ export function buildWorld({state,action,fx,quiet}){
       map=nextMap;scene=s.i;
       if(actor!==nextActor){
         actor=nextActor;
-        images=Array.from({length:9},(_,k)=>{let im=new Image();im.src='world/'+actor+'-'+k+'.webp';return im});
+        pictures.clear();
       }
+      atStart=newCase;
       const startX=newCase?spawnX(field.clientWidth,field.clientHeight):50;
       Object.assign(pos,{x:startX,y:newCase?64:(interior.includes(map)?65:54)});
-      back.src='world/'+map+'.webp';
+      const src=backdrop(map,field.clientWidth,field.clientHeight,window.navigator.connection?.saveData);
+      if(back.getAttribute('src')!==src)back.src=src;
       back.alt=placeNames[map];
       field.dataset.map=map;
       field.classList.toggle('inside',interior.includes(map));
@@ -275,10 +308,10 @@ export function buildWorld({state,action,fx,quiet}){
         `aria-label="${esc(t.name)}" style="left:${t.x}%;top:${t.y}%;z-index:${Math.floor(t.y*10)}"`);
     }).join('');
     glow=cast.querySelector('.tracked');
-    resize();followCat(0,true);
+    resize();
  }
  function stop(){
-    keys.clear();stickX=stickY=0;goal=null;knob.style.transform='';tap.className='';moving=false;player.classList.remove('walking');
+    keys.clear();endStick();goal=null;tap.className='';moving=false;player.classList.remove('walking');
     if(actor)setFrame(faceDir===2?6:faceDir?3:0,faceDir===-1);
  }
  function interact(key){
@@ -291,6 +324,7 @@ export function buildWorld({state,action,fx,quiet}){
       tap.style.left=dest.x+'%';tap.style.top=dest.y+'%';
       void tap.offsetWidth;tap.className='mark';
     }
+    atStart=false;animate();
     goal={...dest,t,speed:Math.max(43,metric(pos,dest)/1.1),until:performance.now()+1250};
     if(quiet()){Object.assign(pos,dest);step(0)}
  }
@@ -298,7 +332,7 @@ export function buildWorld({state,action,fx,quiet}){
     if(modal.open||!map||document.hidden)return;
     let dx=stickX,dy=stickY;
     for(const key of keys){dx+=movement[key][0];dy+=movement[key][1]}
-    if(dx||dy)goal=null;
+    if(dx||dy){goal=null;atStart=false}
     const speed=dt*(goal?.speed||37);
     let reached=false;
     if(goal){
@@ -334,9 +368,20 @@ export function buildWorld({state,action,fx,quiet}){
     const px=camera(),py=clamp(h*.61-H*pos.y*.01,h-H,0);
     if(moving||was||Math.abs(xShift-px)>.2||Math.abs(yShift-py)>.2)renderPosition();
  }
+ // No game loop running under a book or while an idle street is still.
+ function animate(){
+    if(pending||modal.open||document.hidden)return;
+    pending=true;requestAnimationFrame(tick);
+ }
  function tick(ms){
-    const dt=Math.min(goal?.t ? .1 : .06,Math.max(0,(ms-last)/1000));
-    step(dt);if(!modal.open&&!document.hidden)followCat(dt);last=ms;requestAnimationFrame(tick);
+    pending=false;
+    if(modal.open||document.hidden)return;
+    const dt=Math.min(goal?.t ? .1 : .06,Math.max(0,(ms-last)/1000));last=ms;
+    step(dt);
+    if(modal.open)return;
+    followCat(dt);
+    const settling=Math.abs(xShift-camera())>.2||Math.abs(yShift-clamp(h*.61-H*pos.y*.01,h-H,0))>.2;
+    if(moving||goal||keys.size||stickX||stickY||settling||(companion&&!quiet()))animate();
  }
  const focusKey=()=>{
     const candidates=group.filter(t=>!t.done&&metric(t,pos)<12.7);
@@ -347,7 +392,7 @@ export function buildWorld({state,action,fx,quiet}){
  field.addEventListener('click',e=>{
     if(modal.open||e.target.closest('button,#hud,#stick,#guide'))return;
     const x=(e.clientX-xShift)/W*100,y=(e.clientY-yShift)/H*100;
-    const dest=ground(map,x,y);goal=dest;
+    const dest=ground(map,x,y);atStart=false;goal=dest;animate();
     if(quiet()){Object.assign(pos,goal);renderPosition(true);goal=null}
     tap.style.left=dest.x+'%';tap.style.top=dest.y+'%';tap.className='';void tap.offsetWidth;tap.className='mark';
     field.focus({preventScroll:true});
@@ -355,17 +400,27 @@ export function buildWorld({state,action,fx,quiet}){
  edge.onclick=()=>go(nowKey);
  function analog(e){
     const r=stick.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
-    const max=r.width*.29;
+    const max=r.width*.29;if(!max)return;
     const distance=Math.hypot(dx,dy),ratio=distance>max?max/distance:1;
     knob.style.transform=`translate(${dx*ratio}px,${dy*ratio}px)`;
     stickX=distance>max*.14?dx/max:0;stickY=distance>max*.14?dy/max:0;
  }
- stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);analog(e)};
- stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))analog(e)};
- stick.onlostpointercapture=()=>{stickX=stickY=0;knob.style.transform=''};
+ function endStick(e){
+    if(e&&e.pointerId!==stickId)return;
+    const id=stickId;
+    stickId=null;stickX=stickY=0;knob.style.transform='';
+    if(id!=null&&stick.hasPointerCapture?.(id))stick.releasePointerCapture(id);
+ }
+ stick.addEventListener('pointerdown',e=>{
+    if(modal.open||stickId!=null||e.button!==0)return;
+    stickId=e.pointerId;goal=null;
+    stick.setPointerCapture(e.pointerId);analog(e);animate();
+ });
+ stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId){analog(e);animate()}});
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(name,endStick);
  window.addEventListener('keydown',e=>{
     if(e.defaultPrevented||modal.open||e.altKey||e.ctrlKey||e.metaKey)return;
-    if(movement[e.code]){e.preventDefault();keys.add(e.code);field.focus({preventScroll:true});return}
+    if(movement[e.code]){e.preventDefault();keys.add(e.code);animate();field.focus({preventScroll:true});return}
     if(e.repeat)return;
     if((e.code==='Enter'||e.code==='Space')&&document.activeElement?.matches('button'))return;
     if(e.code==='Space'||e.code==='KeyE'||e.code==='Enter'){e.preventDefault();go(focusKey());return}
@@ -373,9 +428,15 @@ export function buildWorld({state,action,fx,quiet}){
     if(key){e.preventDefault();action(key)}
  });
  window.addEventListener('keyup',e=>keys.delete(e.code));
- window.addEventListener('blur',stop);
+ // A device or classroom frame may lose focus while resizing. Release held
+ // controls, but finish a destination the reader has already chosen.
+ window.addEventListener('blur',()=>{
+    if(goal?.t&&!document.hidden){keys.clear();endStick()}
+    else stop();
+ });
  window.addEventListener('resize',resize);
- document.addEventListener('visibilitychange',stop);
- draw(true);requestAnimationFrame(tick);
+ document.addEventListener('visibilitychange',()=>document.hidden?stop():animate());
+ window.addEventListener('pageshow',resize);
+ draw(true);
  return {draw,stop,go,sky,resize};
 }

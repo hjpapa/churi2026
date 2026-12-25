@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#11282d">
 <title>여백의 사람들 RPG · 교실에서 함께 시작하기</title>
 <link rel="icon" href="world/icons-4.webp">
@@ -26,10 +26,26 @@
     </ol>
     <a class="url" href="./">yeobaek-rpg.jjpapa2024.chatgpt.site</a>
   </section>
-  <section class="device">
-    <div class="tools"><b>시범 플레이</b><span>진행이 저장되지 않아요</span></div>
-    <iframe title="모란인쇄소 시범 플레이" src="./?practice=1" allow="fullscreen"></iframe>
+  <section class="device" aria-label="시범 플레이">
+    <div class="tools">
+      <div><b>시범 플레이</b><span>진행은 저장되지 않아요</span></div>
+      <button id="expand" type="button" aria-expanded="false" aria-controls="previewBar">시범 크게 보기</button>
+    </div>
+    <div id="previewBar" hidden>
+      <div class="presets" role="group" aria-label="시범 기기">
+        <button type="button" data-size="small">작은 폰</button>
+        <button type="button" data-size="phone">스마트폰</button>
+        <button type="button" data-size="pad">태블릿</button>
+      </div>
+      <span id="viewMode" role="status" aria-live="polite"></span>
+      <div class="options">
+        <button type="button" id="rotate">화면 돌리기</button>
+        <button type="button" id="restore">QR 화면</button>
+      </div>
+    </div>
+    <div class="demoFrame"><iframe title="모란인쇄소 시범 플레이" src="./?practice=1" allow="fullscreen"></iframe></div>
   </section>
 </main>
+<script src="scripts/classroom.js" defer></script>
 </body>
 </html>

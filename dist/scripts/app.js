@@ -1,18 +1,22 @@
 import { $,svg,esc,item,face,btn,ico,items,p } from './ui.js';
 import { placeNames,chapter,chapters,opening,taleArt,cardImg,endings,modernEpilogues,afterword,modernChoices,gearNames,gearIcons,foreword,markedPhrase } from './story.js';
-import { current,read,save,optionsKey,load,level,xp,stars,rank,loc,modern,two,solved,begin,pin,ref,line,order,areaCards,available,applyTool,deduce,advance,chooseEnding,finish,fresh,place } from './game.js';
+import { current,read,save,optionsKey,SLOT,level,xp,stars,rank,loc,modern,two,solved,begin,pin,ref,line,order,areaCards,available,applyTool,deduce,advance,chooseEnding,finish,fresh,place } from './game.js';
 import { activeRow,availablePieces,puzzleFor } from './puzzles.js';
-import { buildWorld,targetKey,entities } from './world.js';
+import { buildWorld,targetKey,entities,backdrop } from './world.js';
 import { questions, witness, speaker } from '../story/questions.js';
 import { stations, modes, stationIds, earnSeal } from './workshop.js';
 import { playStation, medal } from './arcade.js';
 import { finalPages, promises, lastArt, lastAlt, libraryAlt } from '../story/last-page.js';
 import { rereadClue, missing } from '../story/reread.js';
 import { createSound } from './audio.js';
+import { journey,currentStore,watchImages } from './session.js';
+import { paperGesture,keepPlace,turnTarget,artViewer } from './reader.js';
 
 // A classroom demonstration in its own frame must never change the teacher's journey.
 const practice=window.self!==window.top&&new URLSearchParams(window.location.search).has('practice');
-let s=practice?fresh():load(), c=current(s);
+const store=practice?null:journey(currentStore());
+let s=store?.state??fresh(), c=current(s);
+watchImages(document);
 const prefs=practice?{}:read(optionsKey,{});
 let sound=!practice&&prefs?.sound===true, large=prefs?.large===true, reduced=prefs?.reduced===true||matchMedia('(prefers-reduced-motion: reduce)').matches;
 const audio=createSound(), {fx}=audio;
@@ -23,14 +27,39 @@ let saved=true,view='',handler=()=>{},leave=null,timer=0;
 const world=buildWorld({state:()=>s,action:dispatch,fx,quiet:()=>reduced});
 function options(){
   document.body.classList.toggle('large',large);document.body.classList.toggle('still',reduced);
-  if(!practice)save({large,reduced,sound},optionsKey);
+  if(!practice&&!outdated)save({large,reduced,sound},optionsKey);
   audio.setSound(sound);
 }
 function music(){
  const song=s.i>=14||modern(s)?'hope':s.phase==='search'||[1,2,3,5,7,11,12,13].includes(s.i)?'ink':'town';
  audio.theme(song,panel.open);
 }
-function sync(){saved=practice||save(s);c=current(s)}
+let outdated=false;
+function checkForChanges(){
+  if(!store||outdated||!store.changed())return;
+  outdated=true;saved=false;
+  // Allow the current click to finish before replacing any panels it opened.
+  queueMicrotask(()=>{
+    drawHUD();
+    sheet('다른 탭에서 기록이 바뀌었어','이 기기의 자동 저장',
+      p('다른 탭에서 저장한 기록을 지키려고 이 탭의 자동 저장을 멈췄어.')+
+      p('최근 기록을 열면 이 탭을 새로 불러와. 여기서 더 플레이한 내용은 남지 않아.'),
+      small('stay','저장 없이 계속')+button('load','최근 기록 열기'),
+      a=>a==='load'?window.location.reload():close(),{icon:1});
+  });
+}
+if(store){
+  window.addEventListener('storage',e=>{if(e.key===SLOT||e.key===null)checkForChanges()});
+  window.addEventListener('pageshow',checkForChanges);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkForChanges()});
+}
+function sync(){
+  c=current(s);
+  if(!store||outdated)return;
+  const result=store.write(s);
+  saved=result==='saved';
+  if(result==='stale')checkForChanges();
+}
 function tell(message){
   const el=$('#bar');el.textContent=message;el.className='show';
   clearTimeout(timer);timer=setTimeout(()=>el.className='',2850);
@@ -68,7 +97,7 @@ function drawHUD(){
   <div class="actions">${hudButton('map',2,'지도')+hudButton('book',1,'수첩')+hudButton('bag',0,'가방')}
    ${btn('focus',svg(data[2],35)+'<span>'+data[1]+'</span>','orb primaryAction '+(ready?'ready':''),'aria-label="'+data[1]+'"')}
   </div>
-  ${!saved?'<span class="saveAlert">이 기기에서는 진행을 저장할 수 없어요.</span>':''}`;
+  ${!saved?'<span class="saveAlert" role="status">'+(outdated?'다른 탭에서 진행 중 · 이 탭은 저장 안 됨':'이 기기에서는 진행을 저장할 수 없어요.')+'</span>':''}`;
   guide.innerHTML='';
   if(s.i===0&&s.phase==='meet'&&!s.d.page){
     guide.innerHTML=btn('focus',svg('walk',19)+' <span><b>신문 배달 아이</b>를 눌러 말을 걸어 봐!</span>','hintPill');
@@ -127,12 +156,16 @@ function watchPages(area,update){
   update();
 }
 function readThrough(area,forward){
-  const label=forward.textContent;
+  const label=forward.textContent,restore=keepPlace(area);
   const update=()=>{
-    const next=hasMore(area)?'아래로 읽기 ↓':label;
+    restore();
+    const remaining=hasMore(area);
+    area.classList.toggle('unread',remaining);
+    const next=remaining?'아래로 읽기':label;
     if(forward.textContent!==next)forward.textContent=next;
   };
   forward.addEventListener('click',e=>{
+    restore();
     if(!hasMore(area))return;
     e.stopPropagation();fx('paper');pageDown(area);update();
   });
@@ -142,17 +175,16 @@ function sheetTurn(){
   const body=panel.querySelector('.sheet>.body'),turn=panel.querySelector('.sheetTurn');
   const update=()=>{
     turn.hidden=body.scrollHeight<=body.clientHeight+6;
-    const more=hasMore(body);
-    const label=more?'아래로':'위로';
+    const {position,label,name}=turnTarget(body);
     if(turn.lastElementChild.textContent!==label){
       turn.lastElementChild.textContent=label;
-      turn.classList.toggle('toTop',!more);
-      turn.setAttribute('aria-label',more?'아래로 더 읽기':'맨 위로 돌아가기');
+      turn.classList.toggle('toTop',position===0);
+      turn.setAttribute('aria-label',name);
     }
   };
   turn.addEventListener('click',()=>{
     fx('paper');
-    if(hasMore(body))pageDown(body);else body.scrollTop=0;
+    body.scrollTop=turnTarget(body).position;
     update();
   });
   watchPages(body,update);
@@ -162,7 +194,7 @@ function sheet(title,kicker,body,controls,onClick,config={}){
   const titleImg=icon==null?'':item(icon);
   popup(type,`<section class="sheet ${style}">
     <header><button type="button" class="sheetTurn" hidden><svg aria-hidden="true" viewBox="0 0 20 12"><path d="M3 3l7 6 7-6" stroke="currentColor" fill="none" stroke-linecap="round" stroke-width="3"/></svg><span></span></button>${titleImg}<div><small>${esc(kicker)}</small><h2 id="heading">${esc(title)}</h2></div>${ico('exit','닫기','close','dismiss')}</header>
-    <div class="body">${body}</div>
+    <div class="body" tabindex="0" role="region" aria-labelledby="heading">${body}</div>
     ${controls?'<footer>'+controls+'</footer>':''}
   </section>`,onClick,back);
   sheetTurn();
@@ -193,26 +225,64 @@ function story({art,title,sub,pages,last='계속하기',end,quick,alt='',words=[
     const known=words.filter(([term])=>body.includes(term));
     const role=para.by||sub;
     const text=esc(body).replace(/“([^”]+)”/g,'<q>$1</q>');
+    const scaleLabel=()=>large?'보통 글씨':'큰 글씨';
+    function zoom(expand){
+      const stage=panel.querySelector('.storyStage');
+      viewer.reset();
+      stage.classList.toggle('viewArt',expand);
+      stage.querySelector('.storyText').inert=expand;
+      const control=stage.querySelector('.zoom');
+      control.title=expand?'본문으로 돌아가기':'삽화 크게 보기';
+      control.setAttribute('aria-label',control.title);
+      control.setAttribute('aria-expanded',String(expand));
+      control.innerHTML=svg(expand?'close':'full',21);
+      control.focus({preventScroll:true});
+    }
+    const leaveStory=()=>panel.querySelector('.viewArt')?zoom(false):back();
     popup('story',`<section class="storyStage${panoramic?' panorama':''}">
-      <div class="illust"><img src="${image}" alt="${esc(para.alt||alt)}"><span class="frameTop"></span></div>
-      <div class="storyText"><header><span>${esc(para.sub||sub)}</span>${ico('exit','닫기','close','dismiss')}</header>
-        <div class="reading">
+      <div class="illust">
+        <div class="artViewport"><img src="${image}" alt="${esc(para.alt||alt)}" draggable="false"></div>
+        ${btn('detail','두 배 확대','detail','aria-pressed="false"')}
+        ${ico('zoom','삽화 크게 보기','full','zoom')}
+        ${quick&&more?btn('quick','조사로 건너뛰기','skip'):''}
+      </div>
+      <div class="storyText"><header><span>${esc(para.sub||sub)}</span>
+        ${btn('scale',scaleLabel(),'scale','aria-pressed="'+large+'"')}
+        ${ico('exit','닫기','close','dismiss')}</header>
+        <div class="reading" role="region" aria-labelledby="heading" tabindex="0">
           <h2 id="heading">${esc(para.title||title)}</h2><span class="rule"></span>
           ${para.by?`<strong class="by">${esc(role)}</strong>`:''}
           <p>${text}</p>
           ${known.length?`<details><summary>낱말 풀이</summary>${known.map(([term,def])=>`<p><b>${esc(term)}</b> · ${esc(def)}</p>`).join('')}</details>`:''}
         </div>
-        <div class="pages"><span>${page+1} / ${steps.length}</span><i style="--fill:${100*(page+1)/steps.length}%"></i>
-        ${quick&&more?small('quick','조사로 건너뛰기'):''}</div>
-        <footer>${page?small('back','앞장'):''}${button('next',more?(para===foreword?'1905년으로':'다음 장'):last)}</footer>
+        <footer>${page?small('back','앞장'):''}
+          <div class="pages"><span>${page+1} / ${steps.length}</span><i style="--fill:${100*(page+1)/steps.length}%"></i></div>
+          ${button('next',more?(para===foreword?'1905년으로':'다음 장'):last)}
+        </footer>
       </div></section>`,a=>{
+        if(a==='zoom')return zoom(!panel.querySelector('.viewArt'));
+        if(a==='detail')return viewer.toggle();
+        if(a==='scale'){
+          large=!large;options();
+          const scale=panel.querySelector('.scale');
+          scale.textContent=scaleLabel();scale.setAttribute('aria-pressed',String(large));
+          panel.querySelector('.reading').dispatchEvent(new window.Event('scroll'));
+          return;
+        }
         if(a==='next'){
           fx('paper');if(more){page++;render()}else end();
         }
         if(a==='back'&&page){page--;render()}
         if(a==='quick'&&quick)quick();
-      },back);
-    readThrough(panel.querySelector('.reading'),panel.querySelector('[data-do="next"]'));
+      },leaveStory);
+    const stage=panel.querySelector('.storyStage'),area=stage.querySelector('.reading');
+    const forward=stage.querySelector('[data-do="next"]');
+    const zoomControl=stage.querySelector('.zoom');
+    zoomControl.setAttribute('aria-expanded','false');
+    readThrough(area,forward);
+    const viewer=artViewer(stage,zoomControl),stopReading=endActivity;
+    endActivity=()=>{stopReading?.();viewer.dispose()};
+    paperGesture(stage,forward,stage.querySelector('[data-do="back"]'),()=>more||hasMore(area));
   };
   render();
 }
@@ -225,7 +295,7 @@ function encounter(answer=null){
     <div class="actors" aria-hidden="true">
       ${face(c.sprite)}<span>${svg('chat',26)}</span>${face(cast.sprite,cast.frame)}
     </div>
-    <div class="speechBox">
+    <div class="speechBox" tabindex="0" role="region" aria-labelledby="heading">
       ${chosen?`<div class="asked">${esc(c.hero.name)}<span>${esc(chosen[0])}</span></div>`:''}
       <div class="answerLine"><span class="speakerBadge">${face(cast.sprite,cast.frame)}</span><div>
         <h2 id="heading">${esc(c.npc)}</h2><p>“${esc(chosen?chosen[1]:c.quote)}”</p>
@@ -251,10 +321,10 @@ function meet(fromStart=false){
 }
 function memory(){
   const scene=c.scene;
-  const art=`<div class="memoryArt"><img src="${c.art}" alt="${esc(scene.alt)}">${scene.actions.map((a,i)=>btn('choose:'+i,i+1,'spot',`style="left:${a.x}%;top:${a.y}%" aria-label="${esc(a.label)}"`)).join('')}</div>`;
+  const art=`<div class="memoryArt"><img src="${c.art}" alt="${esc(scene.alt)}">${scene.actions.map((a,i)=>btn('choose:'+i,i+1,'spot',`style="--spotX:${a.x}%;--spotY:${a.y}%" aria-label="${esc(a.label)}"`)).join('')}</div>`;
   const choices=scene.actions.map((o,i)=>choiceRow('choose:'+i,o.label,i+1)).join('');
-  sheet('네가 곁에 있었다면?','이야기를 읽는 너의 선택',`<div class="spread">${art}<div><p class="task">${esc(scene.prompt)}</p><div class="responses">${choices}</div><p class="tiny">고른 행동에 따라 나중에 받는 편지가 달라져.</p></div></div>`,
-  small('read','처음부터 읽기'),a=>{
+  sheet('네가 곁에 있었다면?','이야기를 읽는 너의 선택',`<div class="spread">${art}<div><p class="task">${esc(scene.prompt)}</p><div class="responses">${choices}</div><p class="tiny">고른 행동에 따라 나중에 받는 편지가 달라져.</p>${small('read','처음부터 읽기')}</div></div>`,
+  '',a=>{
     if(a==='read')return meet(true);
     if(!a.startsWith('choose:'))return;
     const value=+a.split(':')[1];
@@ -374,6 +444,11 @@ function pieceArt(piece){
  if(!who)return item(piece.icon);
  return actorMedals(who.map(n=>pair[n]));
 }
+function reasoningTools(canUse){
+ const hint=small('hint',svg('bulb',18)+' 힌트');
+ const gear=canUse?btn('gear','오답<span>하나</span> 지우기','subtle','aria-label="오답 하나 지우기"'):'';
+ return hint+gear+btn('read','<span>이야기</span> 다시 읽기','subtle','aria-label="이야기 다시 읽기"');
+}
 function workbench(){
  const puzzle=puzzleFor(s),part=s.d.part||0,step=activeRow(s);
  const placed=puzzle.steps.map((row,n)=>{
@@ -391,10 +466,10 @@ function workbench(){
  }).join('');
  const type=puzzle.timeline?' timeStrip':'';
  sheet(puzzle.title,`사건 ${two(c.i+1)} · ${c.title}`,
-  evidence()+`<div class="pressRow${type}">${placed}</div>
+  evidence()+`<div class="reasoning"><div class="pressRow${type}">${placed}</div>
   <p class="task" aria-live="polite"><b class="number">${part+1} / ${puzzle.steps.length}</b> ${esc(step.prompt)}</p>
-  <div class="pieceTray">${buttons}</div><div id="feedback" aria-live="polite"></div>`,
-  small('hint',svg('bulb',18)+' 힌트')+(canUse?small('gear','오답 하나 지우기'):'')+small('read','이야기 다시 읽기'),
+  <div class="pieceTray">${buttons}</div><div id="feedback" aria-live="polite"></div></div>`,
+  reasoningTools(canUse),
   a=>{
     if(a==='hint'){showHint();return}
     if(a==='gear'){applyTool(s);sync();return workbench()}
@@ -422,8 +497,8 @@ function quiz(){
  const answers=opts.map((o,i)=>choiceRow('pick:'+o.id,o.text,wrong(o.id)?'×':i+1,wrong(o.id)?'wrong':'',wrong(o.id)?'disabled':'')).join('');
  const canUse=available(s)&&s.paths.at(-1)===1&&s.d.wrong.length<2;
  sheet('두 단서로 추리하기',`사건 ${two(c.i+1)} · ${c.title}`,
-   evidence()+`<p class="question">${esc(c.p.question)}</p><div class="responses">${answers}</div><div id="feedback" aria-live="polite"></div>`,
-   small('hint',svg('bulb',18)+' 힌트')+(canUse?small('gear','오답 하나 지우기'):'')+small('read','이야기 다시 읽기'),
+   evidence()+`<div class="reasoning"><p class="question">${esc(c.p.question)}</p><div class="responses">${answers}</div><div id="feedback" aria-live="polite"></div></div>`,
+   reasoningTools(canUse),
    a=>{
      if(a==='hint'){showHint();return}
      if(a==='gear'){applyTool(s);sync();return quiz()}
@@ -696,7 +771,7 @@ function mapView(){
    const currentMap=loc(s)===key;
    const pins=!modern(s)&&areaCards(s,i).filter(o=>s.d.pins.includes(o.id)).length;
    const disabled=!currentMap&&s.phase!=='search';
-   return btn(currentMap?'stay':'door',`<img alt="" src="world/${key}.webp"><span><b>${placeNames[key]}</b><small>${currentMap?'현재 위치':disabled?'이야기를 읽으면 열려':'이동하기'}${s.phase==='search'?` · 단서 ${pins}/1`:''}</small></span>`,'mapPlace '+(currentMap?'here':''),disabled?'disabled':'');
+   return btn(currentMap?'stay':'door',`<img alt="" src="${currentMap?$('#back').getAttribute('src'):backdrop(key,$('#field').clientWidth,$('#field').clientHeight,window.navigator.connection?.saveData)}"><span><b>${placeNames[key]}</b><small>${currentMap?'현재 위치':disabled?'이야기를 읽으면 열려':'이동하기'}${s.phase==='search'?` · 단서 ${pins}/1`:''}</small></span>`,'mapPlace '+(currentMap?'here':''),disabled?'disabled':'');
  };
  const entries=list.filter(t=>!t.portal).map(t=>btn(t.key,`${t.sprite?face(t.sprite,t.frame):item(t.object)}<span>${esc(t.name)}</span>${t.done?svg('check'):t.paw?svg('paw'):t.main?svg('quest'):''}`,'mapItem')).join('');
  sheet('탐색 지도',modern(s)?'2026년 서울':`${c.year}년 · ${c.city}`,
@@ -706,7 +781,7 @@ function mapView(){
 }
 function entryButton(i){
  const cc=chapters[i];
- return btn('entry:'+i,`<img src="${cc.art}" alt=""><span><small>${cc.year}년 · 사건 ${two(i+1)}</small><b>${esc(cc.title)}</b></span>${s.records[i]?.star?item(9):''}`,'archiveRow');
+ return btn('entry:'+i,`<img loading="lazy" decoding="async" src="${cc.art}" alt=""><span><small>${cc.year}년 · 사건 ${two(i+1)}</small><b>${esc(cc.title)}</b></span>${s.records[i]?.star?item(9):''}`,'archiveRow');
 }
 function record(i,back=book){
  const cc=chapter(i,s.variants[i]),r=s.records[i];
@@ -773,6 +848,7 @@ function help(){
  sheet('어떻게 플레이할까?','여백의 사람들 · 붉은 실의 약속',
  `<div class="helpRows">
   <div>${item(2)}<span><b>1. 인물을 만나자</b>느낌표가 뜬 사람을 누르면 자동으로 걸어가. 빈 땅을 누르거나 왼쪽 조이스틱을 밀어서 직접 움직여도 돼.</span></div>
+  <div>${item(1)}<span><b>이야기 읽기</b>본문을 왼쪽으로 쓸면 다음 내용을 읽을 수 있어. ‘큰 글씨’를 누르면 글씨가 커져. 삽화를 누르면 그림 전체가 보여. ‘두 배 확대’를 누르고 손가락으로 옮겨 봐.</span></div>
   <div>${item(3)}<span><b>2. 단서를 두 개 찾자</b>빛나는 물건을 누르고 사건에 필요한 문장을 골라. 문 표시를 누르면 옆 장소로 이동해.</span></div>
   <div>${item(1)}<span><b>3. 두 문장을 이어 보자</b>‘추리하기’를 누르고, 두 단서에 맞는 답을 고르거나 빈칸에 놓을 그림을 눌러. 틀려도 힌트를 보고 다시 해 봐.</span></div>
   <div>${face('tabby',6)}<span><b>인쇄소 놀이</b>활자를 받고 실을 잇거나 인쇄판을 맞춰 봐. ‘바로 조사’를 눌러도 돼. 놓친 놀이는 가방에서 다시 할 수 있어.</span></div>
@@ -788,7 +864,7 @@ function menu(){
  ['games','인쇄소 놀이 · 기억 배지',(s.seals?.length||0)+' / '+stationIds.length],['help','조작 방법','보기'],...(!practice?[['classroom','교실용 QR과 시범 플레이','열기']]:[]),['restart','새로 플레이','처음부터']
  ];
  sheet('여백의 사람들','붉은 실의 약속 · 게임 메뉴',
-  `<p class="tiny">${practice?'교실 시범 플레이야. 진행은 저장하지 않아.':saved?'이 기기의 같은 브라우저에 자동으로 저장돼.':'저장이 차단된 기기야. 창을 닫으면 기록이 사라져.'} · 사건 ${s.records.length} / 16</p>
+  `<p class="tiny">${practice?'교실 시범 플레이야. 진행은 저장하지 않아.':saved?'이 기기의 같은 브라우저에 자동으로 저장돼.':outdated?'다른 탭에 최근 기록이 있어. 이 탭은 저장되지 않아.':'저장이 차단된 기기야. 창을 닫으면 기록이 사라져.'} · 사건 ${s.records.length} / 16</p>
   <div class="menuRows">${rows.map(([key,label,value])=>btn(key,`<span>${label}</span><b>${value}</b>`)).join('')}</div>
   <p class="tiny">1905년부터 광복까지의 역사를 바탕으로 쓴 소설이야. 실제 사건과 출처는 사건을 푼 뒤 수첩에서 볼 수 있어.</p>`,
   button('close','게임으로 돌아가기'),async a=>{
@@ -872,6 +948,7 @@ panel.addEventListener('keydown',e=>{
  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.key==='Escape')return;
  if(view==='encounter'&&/^[12]$/.test(e.key)){e.preventDefault();panel.querySelector('[data-do="ask:'+(Number(e.key)-1)+'"]')?.click();return}
+ if(view==='story'&&panel.querySelector('.viewArt'))return;
  if(view==='story'&&['ArrowLeft','ArrowRight'].includes(e.key)){
    e.preventDefault();
    const direction=e.key==='ArrowLeft'?'back':'next';
@@ -883,9 +960,10 @@ panel.addEventListener('keydown',e=>{
  }
 });
 options();sync();refresh();
-const ready=()=>$('#boot')?.remove();
+const curtain=$('#boot');
+const ready=()=>{clearTimeout(bootTimer);curtain?.remove()};
+const bootTimer=setTimeout(ready,4500);
 Promise.allSettled([$('#back'),$('#player img'),...document.querySelectorAll('.node .figure img')].map(img=>img.decode?.())).then(ready);
-setTimeout(ready,4500);
 if(s.phase==='finished')s.finalPage!=null?lastChapter():report();
 if(s.phase==='choice')finalChoice();
 if(s.phase==='solved')reward();

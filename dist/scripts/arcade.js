@@ -149,7 +149,7 @@ export function playStation({panel,popup,i,seed,fx,quiet,back,done}){
      misses++;fx('wood');
      if(!manual&&misses>=2){
        manual=true;startRound();
-       info('잠깐 멈췄어. 화살표 버튼으로 금빛 칸에 맞춰 봐.');return;
+       info('잠깐 멈췄어. 한 칸씩 옮겨서 금빛 칸에 맞춰 봐.');return;
      }
      board.style.setProperty('--radius',windowSize(misses)*100+'%');
      if(manual)placeMarker(point);
@@ -165,7 +165,7 @@ export function playStation({panel,popup,i,seed,fx,quiet,back,done}){
      board.innerHTML=`<canvas aria-hidden="true" width="720" height="480"></canvas>${face('tabby',7)}
       ${order.map((n,l)=>btn('catch:'+l,`<span>${esc(row[1+n])}</span><b>${l+1}</b>`,
          'lane'+(excluded.includes(l)?' passed':''),`data-index="${n}" style="left:${lanes[l]}%" aria-label="${l+1}번 ${esc(row[1+n])} 받기" ${excluded.includes(l)?'disabled':''}`)).join('')}`;
-     info('활자나 그 아래 칸을 눌러 봐. 숫자 1, 2, 3으로도 받을 수 있어.');
+     info(window.matchMedia?.('(pointer:coarse), (max-height:560px)')?.matches?'활자나 그 아래 칸을 눌러 봐.':'활자나 그 아래 칸을 눌러 봐. 숫자 1, 2, 3으로도 받을 수 있어.');
    }else{
      line.innerHTML=stage.plates.map(([id,label],k)=>`<div class="printCell ${k===round?'current':''} ${k<round?'inked':''}">${item(id)}<b>${esc(label)}</b></div>`).join('');
      board.innerHTML=`<canvas aria-hidden="true" width="720" height="480"></canvas>
@@ -185,11 +185,11 @@ export function playStation({panel,popup,i,seed,fx,quiet,back,done}){
    mode.hidden=manual;
    if(type==='print'){
      find('#how').textContent=manual?'왼쪽과 오른쪽 버튼으로 도장을 금빛 칸에 맞추고 찍어 봐.':instruction.print;
-     control.innerHTML=(manual?btn('left','←','subtle','aria-label="왼쪽으로 한 칸"'):'')+
+     control.innerHTML=(manual?btn('left','왼쪽','subtle','aria-label="왼쪽으로 한 칸"'):'')+
        btn('stamp',svg('spark',21)+' 찍기','gold','aria-label="인쇄판 찍기" data-forward')+
-       (manual?btn('right','→','subtle','aria-label="오른쪽으로 한 칸"'):'');
+       (manual?btn('right','오른쪽','subtle','aria-label="오른쪽으로 한 칸"'):'');
      placeMarker(.08);
-     if(!manual)info('‘찍기’ 버튼이나 스페이스를 눌러 줘.');
+     if(!manual)info(window.matchMedia?.('(pointer:coarse), (max-height:560px)')?.matches?'금빛 칸에 닿으면 테두리가 빛나.':'‘찍기’ 버튼이나 스페이스를 눌러 줘.');
    }
  }
  function action(a){

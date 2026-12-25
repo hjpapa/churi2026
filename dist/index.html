@@ -7,16 +7,43 @@
 <meta name="description" content="신문 한 장에서 시작된 세 세대의 이야기. 모란인쇄소를 탐험하며 16개 사건을 해결하세요.">
 <title>여백의 사람들 RPG · 붉은 실의 약속</title>
 <link rel="icon" href="world/icons-4.webp">
-<link rel="preload" as="image" href="world/press.webp" fetchpriority="high">
-<link rel="stylesheet" href="game.css">
-<link rel="stylesheet" href="pages.css">
-<link rel="stylesheet" href="adventure.css">
+<script>
+/* A failed file gets a single local fallback. Stagger reconnects across a
+   class and leave a slow but successful first load alone. */
+document.addEventListener('error',event=>{
+  const file=event.target;
+  if(file.id!=='layout'&&file.id!=='entry')return;
+  const css=file.id==='layout';
+  file.removeAttribute('id');
+  const recover=()=>setTimeout(()=>{
+    if(css){
+      const styles=['game','pages','adventure','touch'];
+      let pending=styles.length;
+      const done=()=>{if(--pending===0)window.dispatchEvent(new Event('resize'))};
+      for(const name of styles){
+        const link=document.createElement('link');
+        link.rel='stylesheet';link.href=name+'.css';
+        link.onload=link.onerror=done;
+        document.head.append(link);
+      }
+    }else{
+      const script=document.createElement('script');
+      script.type='module';script.src='./rpg.js';
+      document.head.append(script);
+    }
+  },300+Math.random()*1000);
+  if(navigator.onLine===false)window.addEventListener('online',recover,{once:true});
+  else recover();
+},true);
+</script>
+<link id="layout" rel="stylesheet" href="rpg.css?v=ee02f5756b11">
+<script id="entry" type="module" src="rpg.js?v=5ba0884e8276"></script>
 </head>
 <body>
 <main id="game" aria-label="여백의 사람들 · 붉은 실의 약속">
   <div id="field" role="group" aria-label="탐색 화면" tabindex="-1">
     <div id="world">
-      <img id="back" draggable="false" alt="">
+      <img id="back" fetchpriority="high" draggable="false" alt="">
       <div id="cast"></div>
       <div id="player"><div id="marker"></div><img alt="" draggable="false"><b></b></div>
       <div id="tap"></div>
@@ -31,8 +58,8 @@
   <div id="bar" role="status" aria-live="polite"></div>
   <div id="fade" aria-hidden="true"></div>
   <dialog id="panel" aria-labelledby="heading"></dialog>
-  <div id="boot"><img width="86" height="86" src="world/icons-4.webp" alt=""><strong>여백의 사람들</strong><span>붉은 실의 약속</span><small>모란인쇄소의 문을 여는 중…</small></div>
+  <div id="boot"><img width="86" height="86" src="world/icons-4.webp" alt=""><strong>여백의 사람들</strong><span>붉은 실의 약속</span><small>모란인쇄소의 문을 여는 중…</small><a class="retry" href="">연결이 느린가요? 다시 열기</a></div>
 </main>
 <noscript>게임을 실행하려면 자바스크립트를 켜 주세요.</noscript>
-<script type="module" src="scripts/app.js"></script>
+
 </body></html>
